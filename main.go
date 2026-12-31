@@ -39,6 +39,9 @@ func run(args []string) int {
 		help()
 		return 0
 	}
+	if args[0] == "spec" {
+		return specCommand(args[1:])
+	}
 	if args[0] == "report" {
 		return reportCommand(args[1:])
 	}

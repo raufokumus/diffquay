@@ -1,0 +1,1 @@
+{"swagger":"2.0","info":{"title":"Demo","version":"2"},"produces":["application/json"],"paths":{"/api/users/42":{"get":{"responses":{"200":{"description":"User profile","schema":{"$ref":"#/definitions/User"}}}}}},"definitions":{"User":{"type":"object","properties":{"full_name":{"type":"string"},"balance":{"type":"string"}}}}}

@@ -35,6 +35,7 @@ func help() {
   NO_COLOR     Disable terminal colors via environment
 
   report DB REQUEST_ID TARGET               Replay and save a dashboard report
+  spec BASE [CANDIDATE]                     Validate or compare API contracts
   Offline      diffquay before.json after.json
   Help         diffquay <command> --help
 `)

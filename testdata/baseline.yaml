@@ -1,0 +1,19 @@
+openapi: 3.0.3
+info: {title: DiffQuay demo, version: "1.0"}
+paths:
+  /api/users/42:
+    get:
+      responses:
+        "200":
+          description: User profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+components:
+  schemas:
+    User:
+      type: object
+      properties:
+        name: {type: string}
+        balance: {type: number}
