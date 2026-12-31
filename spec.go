@@ -18,6 +18,9 @@ func loadSpec(name string) (doc *o.T, err error) {
 	if err != nil {
 		return nil, err
 	}
+	return parseSpec(raw)
+}
+func parseSpec(raw []byte) (doc *o.T, err error) {
 	var version struct {
 		Swagger string
 		OpenAPI string

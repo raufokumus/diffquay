@@ -1,0 +1,47 @@
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+)
+
+func TestExplorer(t *testing.T) {
+	doc, err := loadSpec("contracts/openapi.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ops := discover(doc)
+	if len(ops) != 1 || ops[0].Method != "GET" {
+		t.Fatal(ops)
+	}
+	for _, test := range []struct {
+		status     int
+		mime, body string
+		pass       bool
+	}{
+		{200, "application/json; charset=UTF-8", `{"balance":42}`, true},
+		{200, "application/json", `{"balance":"private-value"}`, false},
+		{200, "text/plain", "ok", false},
+		{200, "application/json", "invalid", false},
+		{401, "application/json", "{}", false},
+	} {
+		api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", test.mime)
+			w.WriteHeader(test.status)
+			fmt.Fprint(w, test.body)
+		}))
+		v, err := probe(doc, query{Path: ops[0].Path, Target: api.URL})
+		api.Close()
+		data, _ := json.Marshal(v)
+		if err != nil || strings.Contains(string(data), "private-value") || (v.Checked && len(v.Issues) == 0) != test.pass {
+			t.Fatal(err, string(data))
+		}
+	}
+	if _, err := probe(doc, query{Path: ops[0].Path, Target: "http://example.com:80"}); err == nil {
+		t.Fatal("external target")
+	}
+}
