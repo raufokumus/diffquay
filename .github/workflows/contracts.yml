@@ -1,0 +1,22 @@
+name: API contracts
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  compatibility:
+    name: OpenAPI compatibility
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+      - run: go build -o "$RUNNER_TEMP/diffquay" .
+      - name: Compare base and proposed contracts
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: python3 .github/contracts.py "$BASE" HEAD "$RUNNER_TEMP/diffquay"
