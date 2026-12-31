@@ -45,3 +45,42 @@ func TestExplorer(t *testing.T) {
 		t.Fatal("external target")
 	}
 }
+
+func TestExplorerTemplate(t *testing.T) {
+	doc, err := parseSpec([]byte(`openapi: 3.0.3
+info: {title: Catalog, version: "1"}
+paths:
+  /items/{id}:
+    parameters:
+      - {in: path, name: id, required: true, schema: {type: string}}
+    get:
+      responses:
+        "204": {description: No content}
+    delete:
+      responses:
+        "204": {description: No content}
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ops := discover(doc)
+	if len(ops) != 2 || ops[0].Params[0] != "id" {
+		t.Fatal(ops)
+	}
+	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != "GET" || r.RequestURI != "/items/hello%20world" {
+			t.Error(r.RequestURI)
+		}
+		w.WriteHeader(204)
+	}))
+	defer api.Close()
+	q := query{Target: api.URL, Path: "/items/{id}"}
+	if _, err := probe(doc, q); err == nil {
+		t.Fatal("missing parameter")
+	}
+	q.Params = map[string]string{"id": "hello world"}
+	v, err := probe(doc, q)
+	if err != nil || !v.Checked || len(v.Issues) > 0 {
+		t.Fatal(v, err)
+	}
+}

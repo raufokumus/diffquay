@@ -23,7 +23,17 @@ Use self-contained Swagger 2.0 or OpenAPI 3.0.x in JSON or YAML. Internal refere
 
 Place complete specifications under contracts/ using .yaml, .yml or .json. The **OpenAPI compatibility** job validates files on push. On pull requests it compares the base commit against the proposed merge by file path. A deleted or renamed contract fails the check. New files must validate. Read the Actions job summary for findings. To enforce the check before merging, a repository administrator must make it required in branch rules.
 
-Tracked signals include removed operations, response codes and media types, newly required inputs, removed properties, explicit type changes and weakened response guarantees. This is a conservative review aid. It does not fully model composed schemas, security rules, enums, formats or numeric constraints. It does not validate captured traffic against a specification.
+Tracked signals include removed operations, response codes and media types, newly required inputs, removed properties, explicit type changes and weakened response guarantees. This is a conservative review aid. It does not fully model composed schemas, security rules, enums, formats or numeric constraints. The CLI comparison does not inspect captured traffic.
+
+## Contract explorer
+
+![Live JSON type mismatch](dashboard/explorer.png)
+
+Build both components as described below. In **Contracts**, select **Open contract** for a local JSON or YAML file up to 2 MiB. Search by method, path or summary. Select a GET operation, fill its path parameters and enter an explicit local HTTP origin. **Validate response** sends a new request, never to an address inferred from the specification.
+
+To try both outcomes, start `node demo.cjs`, select **Load example** and validate against `http://localhost:3000`. Change the port to 4000 to see a balance type mismatch.
+
+The explorer checks documented status codes, content type, empty responses and JSON schemas. Non-JSON bodies or missing schemas are marked unverified. It does not validate response headers beyond Content-Type or use server base paths, auth or query parameters. Only GET can be executed. Files and live results are session-only. Response values are inspected locally without storage. Previously captured shapes cannot reproduce full validation.
 
 ## Run the demo
 
@@ -79,4 +89,5 @@ Keep the dashboard on loopback. There is no login. Use trusted local test servic
 ## Verification
 
 Run `go test ./...` and `go vet ./...` at the root. Run `npm ci` and `npm run build` in dashboard. GitHub Actions repeats these checks on pushes and pull requests. Version tags also produce a Windows x64 CLI artifact.
+
 

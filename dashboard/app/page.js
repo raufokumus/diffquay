@@ -1,4 +1,5 @@
 "use client";
+import Explorer from "./explorer";
 import Replay from "./replay";
 import { useEffect, useState } from "react";
 import {
@@ -54,6 +55,7 @@ function types(v) {
       : typeof v;
 }
 export default function Page() {
+  const [contracts, tab] = useState(false);
   const [data, set] = useState(null),
     [error, fail] = useState(""),
     [sample, preview] = useState(false),
@@ -64,7 +66,7 @@ export default function Page() {
     [q, search] = useState(""),
     [status, filter] = useState("all");
   useEffect(() => {
-    if (sample) return;
+    if (sample || contracts) return;
     let active = true,
       timer;
     async function load() {
@@ -90,7 +92,7 @@ export default function Page() {
       active = false;
       clearTimeout(timer);
     };
-  }, [sample, session, id, paused]);
+  }, [sample, session, id, paused, contracts]);
   const { sessions, rows } = (sample ? demo : data) || {
     sessions: [],
     rows: [],
@@ -118,9 +120,17 @@ export default function Page() {
           <Layers />
           DiffQuay
         </strong>
-        <span className="sub">/ &nbsp; Traffic</span>
+        <nav>
+          <button aria-pressed={!contracts} onClick={() => tab(false)}>
+            Traffic
+          </button>
+          <button aria-pressed={contracts} onClick={() => tab(true)}>
+            Contracts
+          </button>
+        </nav>
         <div className="grow" />
         <button
+          hidden={contracts}
           onClick={() => {
             reset(0);
             preview(!sample);
@@ -132,7 +142,10 @@ export default function Page() {
           {light ? <Moon /> : <Sun />}
         </button>
       </header>
-      <article>
+      <div hidden={!contracts}>
+        <Explorer />
+      </div>
+      <article hidden={contracts}>
         <section>
           <h1>Traffic inspector</h1>
           <div className="grow" />
