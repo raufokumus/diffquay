@@ -1,0 +1,5 @@
+*.jsonl
+*.exe
+/diffquay
+*.db
+*.db-*
