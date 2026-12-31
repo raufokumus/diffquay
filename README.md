@@ -1,64 +1,62 @@
 # DiffQuay
 
-Record local GET responses and replay the same paths against another API version. Detect HTTP status changes, missing fields, changed JSON types and empty bodies.
+[![Verify and package](https://github.com/raufokumus/diffquay/actions/workflows/verify.yml/badge.svg)](https://github.com/raufokumus/diffquay/actions)
 
-## Windows quick start
+Replay local HTTP requests against a second API version. Compare response types, missing fields, HTTP status codes and body presence. Inspect the evidence in a local Next.js dashboard.
 
-Build with Go 1.22+ using `go build -o diffquay.exe .` or place the supplied executable beside demo.cjs. Open three terminals in this folder.
+![Side-by-side replay in sample mode](dashboard/comparison.png)
 
-1. Start both sample APIs with Node.js (optional for your own services).
+## Run the demo
 
-    node demo.cjs
+Use Go 1.22+ and Node.js 24. Start at the repository root in PowerShell.
 
-2. Start recording. Each run creates a new SQLite session.
+```powershell
+go build -trimpath -o diffquay.exe .
+cd dashboard
+npm ci
+npm run build
+npm start
+```
 
-    .\diffquay.exe record --target http://127.0.0.1:3000
+On Linux or macOS build with `go build -o diffquay .`. Open [the inspector](http://127.0.0.1:4310). Choose **Try demo → Preview comparison** for a simulation. Demo mode sends no replay requests and saves no reports.
 
-3. Send requests through the recorder, stop recording with Ctrl+C, then replay.
+## Capture a real baseline
 
-    curl.exe http://127.0.0.1:8787/api/users/42
-    .\diffquay.exe replay --target http://127.0.0.1:4000
+In three new terminals at the repository root, run one command per terminal in order.
 
-Expect `$/balance type changed (number -> string)` and `$/name removed`. Stop the demo with Ctrl+C. Use --listen 127.0.0.1:9090 to change the recorder address.
+```powershell
+node demo.cjs
+.\diffquay.exe record --target http://127.0.0.1:3000
+curl.exe http://127.0.0.1:8787/api/users/42
+```
 
-## SQLite history and CLI
+Exit demo mode. Select the captured request, enter `http://localhost:4000` and choose **Run replay**. Expect a missing name and a numeric balance that became a string. The added full_name is informational. Stop the demo and recorder with Ctrl+C when finished.
 
-Run these from the same directory. Use --db PATH on each command to choose another database.
+![Traffic inspector with simulated data](dashboard/preview.png)
 
-    .\diffquay.exe history
-    .\diffquay.exe history --session 1
-    .\diffquay.exe replay --session 1 --target http://localhost:4000
+## Read a report
 
-Replace 1 with the ID in history. Times are UTC. The default diffquay.db retains recording sessions, not replay reports. Replay defaults to the latest nonempty session and takes a snapshot of the last request ID at startup. Capture order is the order responses were saved.
+- **Recorded** and **Replay** show type descriptions. Scalar values are discarded. Colors identify structural differences. New fields and array length changes are informational. Arrays are compared by index over their shared length.
+- **Filtered** replays matching rows in capture order. The batch stops on the first execution error or after the current request when stopped. Each successful comparison creates a separate report, even for HTTP errors.
+- **Reports** shows the latest 200 reports across sessions, newest first. The traffic inspector refreshes every two seconds and shows the latest 100 sessions and 200 requests per selected session. Filters apply to the list.
+- Reports and recordings stay in `diffquay.db` until you remove the file. Set DIFFQUAY_DB and DIFFQUAY_BIN to absolute paths before starting Next.js to override the database and Go executable. The dashboard needs write access for replay.
 
-Use --file session.jsonl on record or replay for the previous file format instead of SQLite. Existing JSONL files are never overwritten or imported automatically. Keep both formats private.
+## CLI
 
-SAVED confirms a write. PASS means no tracked changes. CHANGED lists differences. Redirected output is plain text. Set NO_COLOR=1 to disable color in terminals.
+```powershell
+.\diffquay.exe history
+.\diffquay.exe history --session 1
+.\diffquay.exe replay --session 1 --target http://localhost:4000
+.\diffquay.exe report diffquay.db 1 http://localhost:4000
+.\diffquay.exe before.json after.json
+```
 
-## Scope and privacy
+Replace the IDs with your own. The report command takes a request ID and prints the saved report ID. CLI replay prints comparisons without saving and defaults to the newest nonempty session. Use --db PATH for a custom database or --file PATH for JSONL instead on record and replay. JSONL files are never overwritten or automatically imported. CLI comparison exits with 0 for no findings, 1 for differences or 2 for errors.
 
-Use trusted local test services and recordings only. GET requests can still have side effects. HTTP loopback targets only, no redirects followed. Requests with bodies or query strings are rejected. Client headers including cookies and authorization are discarded. The recorder returns the original JSON bytes and status with its own headers. Responses must be empty or valid JSON within 2 MiB and 10 seconds.
+## Local use and privacy
 
-Each recorded request stores the path, status, elapsed milliseconds and a JSON sample with scalar values cleared. Paths and object keys remain visible. Keep sensitive data out of both. Times are single observations. Replay runs sequentially and stops on errors.
+Keep the dashboard on loopback. There is no login. Use trusted local test services only. GET requests can have side effects. The dashboard accepts HTTP origins on localhost or 127.0.0.1 with explicit ports. Redirects are not followed. No query strings, request bodies or credential forwarding. Responses must be empty or valid JSON within 2 MiB and 10 seconds. Paths, keys, targets and timings remain visible. Keep the database and JSONL files private.
 
-## Offline comparison
+## Verification
 
-Run `diffquay before.json after.json` to compare files. Paths start with $ and use JSON Pointer escaping. Arrays are compared by index over their shared length. Added fields, array length changes and scalar value changes are ignored. Review findings for optional fields.
-
-Exit codes are 0 for no findings, 1 for differences and 2 for errors. Run `go test ./...` and `go vet ./...` to verify.
-
-
-## Traffic inspector (v0.3 preview)
-
-![Traffic inspector with sample requests](dashboard/preview.png)
-
-Use Node.js 24 and run these commands from the repository root.
-
-    cd dashboard
-    npm ci
-    npm run build
-    npm start
-
-Open http://127.0.0.1:4310 and choose Try demo or record traffic from the repository root. The local server opens ../diffquay.db read-only. Set DIFFQUAY_DB to an absolute file path before startup to use a different store. Keep the server on loopback. No authentication is provided.
-
-The inspector refreshes every two seconds and lists the latest 100 sessions and 200 requests per session. Filters apply to the list. The chart summarizes the full loaded window. Replay remains a CLI operation.
+Run `go test ./...` and `go vet ./...` at the root. Run `npm ci` and `npm run build` in dashboard. GitHub Actions repeats these checks on pushes and pull requests. Version tags also produce a Windows x64 CLI artifact.
