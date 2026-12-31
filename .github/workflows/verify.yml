@@ -1,0 +1,28 @@
+name: Verify and package
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: dashboard/package-lock.json
+      - run: go test ./... && go vet ./...
+      - run: npm ci && npm run build
+        working-directory: dashboard
+      - name: Package tagged Windows build
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -o diffquay.exe .
+      - uses: actions/upload-artifact@v4
+        if: startsWith(github.ref, 'refs/tags/v')
+        with:
+          name: diffquay-windows-amd64
+          path: diffquay.exe
