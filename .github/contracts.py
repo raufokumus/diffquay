@@ -28,7 +28,6 @@ def contracts(ref):
 
 def check(base, head, binary):
     old, new = contracts(base), contracts(head)
-    failed = False
     with tempfile.TemporaryDirectory() as directory:
         for name in sorted(old.keys() | new.keys()):
             if name not in new:
@@ -59,3 +58,4 @@ if __name__ == "__main__":
         with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf8") as out:
             print("\n".join(summary), file=out)
     sys.exit(int(failed))
+

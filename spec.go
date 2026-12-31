@@ -8,10 +8,9 @@ import (
 	o "github.com/getkin/kin-openapi/openapi3"
 	"github.com/oasdiff/yaml"
 	"os"
+	"regexp"
 	"slices"
- "regexp"
 	"sort"
-	
 )
 
 func loadSpec(name string) (doc *o.T, err error) {
@@ -185,4 +184,3 @@ func specCommand(args []string) int {
 	}
 	return 0
 }
-

@@ -16,7 +16,9 @@ jobs:
         with:
           go-version: stable
       - run: go build -o "$RUNNER_TEMP/diffquay" .
+      - run: python3 .github/test_contracts.py "$RUNNER_TEMP/diffquay"
       - name: Compare base and proposed contracts
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
         run: python3 .github/contracts.py "$BASE" HEAD "$RUNNER_TEMP/diffquay"
+

@@ -6,9 +6,28 @@ Replay local HTTP requests against a second API version. Compare response types,
 
 ![Side-by-side replay in sample mode](dashboard/comparison.png)
 
+## API contracts · v0.4 preview
+
+Validate a single file or compare a baseline and a proposed contract. No running server is required.
+
+```powershell
+.\diffquay.exe spec contracts/openapi.yaml
+.\diffquay.exe spec contracts/openapi.yaml testdata/breaking.json
+```
+
+The second example intentionally exits with 1. It detects a removed name and a changed balance type. Exit 0 means no tracked changes, 1 indicates compatibility findings and 2 indicates an input or validation error.
+
+Use self-contained Swagger 2.0 or OpenAPI 3.0.x in JSON or YAML. Internal references are resolved. External references and OpenAPI 3.1 are unsupported. The example tracks the demo API, not the dashboard internals.
+
+### GitHub pull requests
+
+Place complete specifications under contracts/ using .yaml, .yml or .json. The **OpenAPI compatibility** job validates files on push. On pull requests it compares the base commit against the proposed merge by file path. A deleted or renamed contract fails the check. New files must validate. Read the Actions job summary for findings. To enforce the check before merging, a repository administrator must make it required in branch rules.
+
+Tracked signals include removed operations, response codes and media types, newly required inputs, removed properties, explicit type changes and weakened response guarantees. This is a conservative review aid. It does not fully model composed schemas, security rules, enums, formats or numeric constraints. It does not validate captured traffic against a specification.
+
 ## Run the demo
 
-Use Go 1.22+ and Node.js 24. Start at the repository root in PowerShell.
+Use Go 1.22.5+ and Node.js 24. Start at the repository root in PowerShell.
 
 ```powershell
 go build -trimpath -o diffquay.exe .
@@ -60,3 +79,4 @@ Keep the dashboard on loopback. There is no login. Use trusted local test servic
 ## Verification
 
 Run `go test ./...` and `go vet ./...` at the root. Run `npm ci` and `npm run build` in dashboard. GitHub Actions repeats these checks on pushes and pull requests. Version tags also produce a Windows x64 CLI artifact.
+

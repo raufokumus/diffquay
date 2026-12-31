@@ -41,4 +41,3 @@ func TestContract(t *testing.T) {
 		}
 	}
 }
-
