@@ -47,3 +47,18 @@ Run `diffquay before.json after.json` to compare files. Paths start with $ and u
 
 Exit codes are 0 for no findings, 1 for differences and 2 for errors. Run `go test ./...` and `go vet ./...` to verify.
 
+
+## Traffic inspector (v0.3 preview)
+
+![Traffic inspector with sample requests](dashboard/preview.png)
+
+Use Node.js 24 and run these commands from the repository root.
+
+    cd dashboard
+    npm ci
+    npm run build
+    npm start
+
+Open http://127.0.0.1:4310 and choose Try demo or record traffic from the repository root. The local server opens ../diffquay.db read-only. Set DIFFQUAY_DB to an absolute file path before startup to use a different store. Keep the server on loopback. No authentication is provided.
+
+The inspector refreshes every two seconds and lists the latest 100 sessions and 200 requests per session. Filters apply to the list. The chart summarizes the full loaded window. Replay remains a CLI operation.

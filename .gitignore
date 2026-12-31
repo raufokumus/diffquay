@@ -3,3 +3,8 @@
 /diffquay
 *.db
 *.db-*
+node_modules/
+.next/
+.env*
+*.sqlite*
+*.log
