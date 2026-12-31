@@ -1,4 +1,5 @@
 "use client";
+import Replay from "./replay";
 import { useEffect, useState } from "react";
 import {
   Layers,
@@ -177,6 +178,12 @@ export default function Page() {
                       : "AUTO · 2s"}
               </small>
             </section>
+            <Replay
+              key={String(sample)}
+              selected={selected}
+              visible={visible}
+              sample={sample}
+            />
             {!rows.length ? (
               <div className="empty">
                 <Terminal />

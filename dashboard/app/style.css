@@ -285,3 +285,100 @@ pre {
     padding: 10px;
   }
 }
+.replay {
+  margin: 16px 0;
+}
+.replay section {
+  flex-wrap: wrap;
+}
+.replay input {
+  border: 1px solid var(--line);
+  min-width: 175px;
+  cursor: text;
+}
+.replay p {
+  overflow-wrap: anywhere;
+}
+.replay select {
+  max-width: 100%;
+}
+.primary {
+  background: var(--mint);
+  color: var(--bg);
+  font-weight: 700;
+}
+.primary:hover {
+  background: var(--violet);
+}
+button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+dialog {
+  width: min(990px, 96vw);
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  background: var(--surface);
+  color: var(--ink);
+  padding: 22px;
+}
+dialog::backdrop {
+  background: #050711bb;
+  backdrop-filter: blur(4px);
+}
+dialog > section {
+  font-size: 18px;
+  margin-bottom: 15px;
+}
+.comparison {
+  margin-top: 20px;
+  overflow-wrap: anywhere;
+}
+.changes {
+  padding: 16px 0;
+}
+.changes code {
+  background: color-mix(in srgb, var(--warn) 8%, transparent);
+  padding: 6px;
+  border-radius: 4px;
+}
+.pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  background: var(--bg);
+}
+.pair > * {
+  min-width: 0;
+  padding: 3px 12px;
+  white-space: pre-wrap;
+  border-left: 1px solid var(--line);
+  line-height: 1.6;
+}
+.pair > div {
+  padding: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.lines {
+  max-height: 48vh;
+  overflow: auto;
+}
+.delta code:first-child {
+  color: var(--warn);
+  background: color-mix(in srgb, var(--warn) 12%, transparent);
+}
+.delta code:last-child {
+  color: var(--mint);
+  background: color-mix(in srgb, var(--mint) 10%, transparent);
+}
+@media (max-width: 550px) {
+  dialog {
+    padding: 12px;
+  }
+  .pair > * {
+    font-size: 11px;
+    padding: 3px;
+  }
+  .replay input {
+    width: 100%;
+  }
+}
