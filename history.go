@@ -34,6 +34,7 @@ func help() {
   --file PATH  Use JSONL instead for record or replay
   NO_COLOR     Disable terminal colors via environment
 
+  report DB REQUEST_ID TARGET               Replay and save a dashboard report
   Offline      diffquay before.json after.json
   Help         diffquay <command> --help
 `)
@@ -49,6 +50,7 @@ func openStore(path string) (*sql.DB, error) {
 	}
 	db.SetMaxOpenConns(1)
 	_, err = db.Exec(`PRAGMA busy_timeout=5000;
+ CREATE TABLE IF NOT EXISTS reports(id INTEGER PRIMARY KEY, request_id INTEGER NOT NULL, target TEXT NOT NULL, changed INTEGER NOT NULL, created TEXT DEFAULT CURRENT_TIMESTAMP, payload TEXT NOT NULL);
  CREATE TABLE IF NOT EXISTS sessions(id INTEGER PRIMARY KEY, started TEXT DEFAULT CURRENT_TIMESTAMP,target TEXT NOT NULL);
  CREATE TABLE IF NOT EXISTS requests(id INTEGER PRIMARY KEY, session_id INTEGER NOT NULL REFERENCES sessions(id), recorded TEXT DEFAULT CURRENT_TIMESTAMP, payload TEXT NOT NULL);
  CREATE INDEX IF NOT EXISTS request_order ON requests(session_id,id);`)

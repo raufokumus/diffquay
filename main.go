@@ -39,6 +39,9 @@ func run(args []string) int {
 		help()
 		return 0
 	}
+	if args[0] == "report" {
+		return reportCommand(args[1:])
+	}
 	if len(args) > 0 && (args[0] == "history" || args[0] == "record" || args[0] == "replay") {
 		return httpCommand(args)
 	}
