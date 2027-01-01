@@ -1,3 +1,31 @@
+# DiffQuay v0.6.0 security and regression review
+
+## Scope and evidence
+
+This source review covers the local replay engine, dashboard routes, portable suite format, SQLite scheduler and reports, outbound notifications, container configuration and GitHub workflows. Evidence comes from code inspection, dependency checks and controlled tests using synthetic data. This is an internal release review. It does not establish suitability for public hosting.
+
+| Area | Review and changes | Regression evidence |
+| --- | --- | --- |
+| Local access | The dashboard checks host, origin, fetch metadata, content type and request size. The Go client permits loopback and stops at redirects. | [Request guard](dashboard/guard.test.mjs), [HTTP tests](http_test.go) |
+| Imported data | Imports require a separate target and GET-only baselines. Scalar values become placeholders. Limits include 20 requests, 1 MiB and 64 nesting levels. Missing body and JSON null remain distinct. | [Transfer tests](dashboard/suite-transfer.test.mjs) |
+| Replay | Reject empty, oversized, duplicate or invalid saved memberships before claiming a run. Check the recorded status along with path, session and date. A missing recording yields an error. | [Suite tests](dashboard/suites.test.mjs), [packaged CLI tests](.github/release-test.mjs) |
+| Scheduling and delivery | SQLite leases coordinate worker, browser and CI runs. The replay subprocess no longer inherits the webhook URL. Delivery is opt-in, has a five-second timeout, rejects redirects and omits paths and bodies. | [Automation tests](dashboard/automation.test.mjs) |
+| Reporting | HTML encodes dynamic text. The PDF renderer runs offline with JavaScript disabled. The selected baseline must belong to the same suite. | [Report tests](dashboard/suite-metrics.test.mjs), [export tests](dashboard/export.test.mjs) |
+| Supply chain | External actions in workflows and the composite Action use exact revisions. The Action checks the resolved bundle path against the checkout. Draft publication permissions are scoped to a dedicated job. | [Suite smoke workflow](.github/workflows/suite.yml), [package workflow](.github/workflows/verify.yml) |
+
+## Release checks
+
+- Windows local run with Go 1.27.5 and Node 24. Module verification, three shuffled Go test runs, Go vet, the Dashboard tests, the production build and the CLI compatibility tests passed. Go statement coverage was 80.2%.
+- Local govulncheck and npm audit reported no findings at review time. These checks cover known dependency issues within their respective scopes. They do not cover every OS package in the Docker image.
+- The browser walkthrough imported a synthetic suite and confirmed a type regression on the second run. The packaged Compose demo returned two passes. The Linux CI job also runs Go's race detector.
+- Check the GitHub jobs for native archive tests on Windows x64, Linux x64 and macOS ARM64. Linux ARM64 and macOS Intel archives receive cross-build and metadata checks only.
+
+## Remaining risks
+
+The dashboard has no user authentication. Keep it on loopback. SQLite and exports are plaintext. Paths and keys may identify people or contain secrets. Only use trusted databases, bundles and APIs. GET requests can have side effects. A restored database can resume schedules. A crashed run can hold its lease for ten minutes. Webhook deliveries are unsigned and have no retries. Control access to the receiver and its URL. Release checksums are distributed with unsigned binaries. Go and container base image versions still follow upstream tags.
+
+---
+
 # DiffQuay v0.4 preview · Security and code quality review
 
 ## Scope

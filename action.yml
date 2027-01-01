@@ -1,4 +1,8 @@
-name: DiffQuay suite
+name: DiffQuay Suite
+author: raufokumus
+branding:
+  icon: check-circle
+  color: green
 description: Replay a portable GET suite against a loopback API and generate JSON and JUnit results.
 inputs:
   bundle:
@@ -20,10 +24,11 @@ outputs:
 runs:
   using: composite
   steps:
-    - uses: actions/setup-node@v4
+    - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
       with:
         node-version: 24
-    - uses: actions/setup-go@v5
+        package-manager-cache: false
+    - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
       with:
         go-version: stable
         cache: false
@@ -36,6 +41,19 @@ runs:
         SUITE_LIMIT: ${{ inputs.limit-ms }}
       run: |
         set -euo pipefail
+        node <<'JS'
+        const fs = require('node:fs')
+        const path = require('node:path')
+        try {
+          const root = fs.realpathSync(process.env.GITHUB_WORKSPACE)
+          const file = fs.realpathSync(process.env.SUITE_FILE)
+          const rel = path.relative(root, file)
+          if (!rel || rel.startsWith('../') || rel === '..' || path.isAbsolute(rel) || !fs.statSync(file).isFile()) throw Error()
+        } catch {
+          console.error('Expected a suite file inside the checked-out workspace.')
+          process.exit(2)
+        }
+        JS
         work=$(mktemp -d "$RUNNER_TEMP/diffquay.XXXXXXXX")
         export DIFFQUAY_BIN="$work/diffquay"
         GOWORK=off go build -C "$GITHUB_ACTION_PATH" -trimpath -o "$DIFFQUAY_BIN" .

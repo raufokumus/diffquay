@@ -117,12 +117,21 @@ export async function suites(db, input, replay, source = "manual") {
     );
   const policy = JSON.parse(suite.rules);
   if (ruleError(policy)) return bad("Invalid saved rules.");
+  const members = JSON.parse(suite.members);
+  if (
+    !Array.isArray(members) ||
+    members.length < 1 ||
+    members.length > 20 ||
+    !members.every((m) => valid(m?.id)) ||
+    new Set(members.map((m) => m.id)).size !== members.length
+  )
+    return bad("Invalid saved suite members.");
   const job = claim(db, input, source);
   if (!job.owner) return job;
   const { limit } = job;
   try {
     const results = [];
-    for (const member of JSON.parse(suite.members)) {
+    for (const member of members) {
       try {
         const current = db
           .prepare(`SELECT ${columns} FROM requests WHERE id=? AND ${eligible}`)
@@ -130,6 +139,7 @@ export async function suites(db, input, replay, source = "manual") {
         if (
           !current ||
           current.uri !== member.uri ||
+          current.status !== member.status ||
           current.recorded !== member.recorded ||
           current.session_id !== member.session_id
         )

@@ -79,6 +79,9 @@ test("Immutable GET suites isolate errors and preserve prior runs", async (t) =>
     runs[1].results.map((r) => r.limit),
     [10, 10],
   );
+  db.prepare("UPDATE regression_suites SET members=? WHERE id=?").run("[]", id);
+  assert.equal((await call("run", { id, target }, replay)).status, 400);
+  assert.equal(seen.length, 4);
   await call("delete", { id });
   assert.equal(db.prepare("SELECT count(*) n FROM regression_runs").get().n, 0);
   assert.equal(db.prepare("SELECT count(*) n FROM reports").get().n, 2);

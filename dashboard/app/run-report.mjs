@@ -15,6 +15,8 @@ export async function runReport(
       (process.platform === "win32" ? "../diffquay.exe" : "../diffquay"),
   );
   const stdout = await new Promise((resolve, reject) => {
+    const env = { ...process.env };
+    delete env.DIFFQUAY_WEBHOOK_URL;
     const child = execFile(
       bin,
       [
@@ -25,7 +27,7 @@ export async function runReport(
         ...ruleArgs(rules),
         ...(write ? ["--write", method] : []),
       ],
-      { timeout: 16000, windowsHide: true },
+      { timeout: 16000, windowsHide: true, env },
       (err, out) => (err ? reject(err) : resolve(out)),
     );
     child.stdin.on("error", () => {});

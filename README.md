@@ -6,17 +6,32 @@
 [![API contracts](https://github.com/raufokumus/diffquay/actions/workflows/contracts.yml/badge.svg)](https://github.com/raufokumus/diffquay/actions/workflows/contracts.yml)
 [![JSON comparison](https://github.com/raufokumus/diffquay/actions/workflows/comparison.yml/badge.svg)](https://github.com/raufokumus/diffquay/actions/workflows/comparison.yml)
 
-**Catch API changes that still return HTTP 200.** DiffQuay records local HTTP traffic, replays requests against another build and compares JSON structure. Check a running API against OpenAPI or Swagger, then take the same JSON comparison rules from the dashboard to your terminal and CI.
+[![Portable suite](https://github.com/raufokumus/diffquay/actions/workflows/suite.yml/badge.svg)](https://github.com/raufokumus/diffquay/actions/workflows/suite.yml)
 
-[**Latest stable download**](https://github.com/raufokumus/diffquay/releases/latest) · [v0.5.0 release notes](releases/v0.5.0.md) · [Quick start](#quick-start) · [CLI](#cli-reference) · [CI](#json-comparison-in-ci) · [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md) · [MIT](LICENSE)
+**Catch API regressions even when every request returns HTTP 200.** Record a local API, group GET requests into a suite and replay them against the next build. Compare JSON structure, track latency and run the same suite in GitHub Actions without copying a database.
+
+[Latest stable download](https://github.com/raufokumus/diffquay/releases/latest) · [v0.6.0 release notes](releases/v0.6.0.md) · [Quick start](#quick-start) · [Regression suites](#regression-suites) · [GitHub Action](#diffquay-github-action) · [CLI](#cli-reference) · [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md) · [MIT](LICENSE)
+
+## From a passing suite to a regression
+
+Both GET requests still return 200. The users endpoint changes `balance` from a string to a number. The pass rate drops from 100% to 50%. Expand **Findings** to see exactly which field changed.
+
+![Import two GET checks, run them twice and inspect a balance type regression](dashboard/suites-demo.gif)
+
+**Try it with Docker Compose.** From a [source checkout](#quick-start), run `docker compose up --build -d --wait`. Open [Suites](http://127.0.0.1:4311), choose **Suites → Import JSON** and select [store.suite.json](testdata/ci/store.suite.json). Enter `http://127.0.0.1:4000` as the import target, save and click **Run suite**. Expect two passes. The GIF uses a separate synthetic API that changes between runs. The bundled demo API stays fixed.
+
+- [Schedule recurring checks](#schedule-a-suite) and [send webhook summaries](#webhook-notifications) without leaving a browser open.
+- [Review performance](#performance-and-reports) with pass rate, mean latency and P95 charts. Export HTML or PDF for a specific comparison.
+- [Share a suite](#portable-suites) or [run it in CI](#diffquay-github-action). Only GET recordings are eligible. Review paths and field names before sharing.
+- [Check an API contract](#contract-explorer) using OpenAPI 3.0 or Swagger 2.0.
 
 ## One profile for local replay and CI
 
-An orders endpoint changes the type of `quantity` from number to string and adds `currency`. Your team also expects item IDs to change. With v0.5.0, import the [Orders profile](testdata/ci/orders.json) in **Traffic → Rules**, review `/items/*/id` and apply it. Strict mode reports both structural changes while ignoring IDs across the array.
+An orders endpoint changes the type of `quantity` from number to string and adds `currency`. Your team also expects item IDs to change. Import the [Orders profile](testdata/ci/orders.json) in **Traffic → Rules**, review `/items/*/id` and apply it. Strict mode reports both structural changes while ignoring IDs across the array.
 
 ![Import the Orders profile, apply a wildcard and inspect two findings in a replay](dashboard/profiles-demo.gif)
 
-**Try the comparison without a server.** Use the v0.5.0 source checkout and Go 1.26+. Older binaries such as v0.4.0 do not support profiles.
+**Try the comparison without a server.** Use this source checkout and Go 1.26+. Older binaries such as v0.4.0 do not support profiles.
 
 ```sh
 go build -o diffquay .
@@ -112,7 +127,7 @@ Run `node demo.cjs` from the repository root in a separate terminal to start bot
 
 ## Regression suites
 
-Available on the v0.6 development branch (`main`). Rebuild the dashboard and CLI together or use `docker compose up --build -d --wait`.
+New in v0.6.0. Rebuild the dashboard and CLI together or use `docker compose up --build -d --wait`.
 
 1. Open **Suites** and select up to 20 of the latest 300 unmasked GET recordings. Filter by path and check the recording and session IDs. Simulated traffic and writes are excluded.
 2. Name the suite, review the local target and optionally apply a profile under **Rules**. **Save suite** stores a fixed selection, target and rules in SQLite. Create another suite to change them.
@@ -208,7 +223,7 @@ Examples use `./diffquay`. In PowerShell use `.\diffquay.exe` and `curl.exe`. In
 
 See [configurable comparisons](ROADMAP.md) for `diff --strict`, `--ignore` and `--json`.
 
-**v0.6 preview on main** — [Compare entire snapshot directories](ROADMAP.md#try-a-batch-from-a-source-build) with `diff --batch`. Build from source to use this command.
+**New in v0.6.0** — [Compare entire snapshot directories](ROADMAP.md#try-a-batch-from-a-source-build) with `diff --batch`. Build from source to use this command.
 
 No running API is needed. The included fixtures deliberately produce two findings and exit with code 1.
 
@@ -411,16 +426,17 @@ Choose **HTML** or **PDF** to export a selected run with up to 30 runs of trend 
 | `DIFFQUAY_PORT` | Compose host port | `4311` |
 | `DIFFQUAY_DB` | Dashboard database | Repository-root `diffquay.db` or `/data/diffquay.db` in Docker |
 | `DIFFQUAY_BIN` | Dashboard CLI path | Repository-root executable or `/app/diffquay` |
+| `DIFFQUAY_WEBHOOK_URL` | Optional summary receiver | Unset by default. Keep this URL secret. |
 | `DIFFQUAY_BROWSER` | PDF renderer | Platform browser or `/usr/bin/chromium` in Docker |
 
-Use absolute paths for overrides. Restart the dashboard after changing them.
+Use absolute paths for file overrides. Restart the dashboard after changing them.
 
 ## Privacy and limits
 
 - Use trusted local services and synthetic data. The app has no login. Keep it on loopback. Even GET requests can have side effects.
 - Dashboard targets use HTTP on `localhost` or `127.0.0.1` with explicit ports. Requests omit credentials and query strings. Redirects are not followed. JSON bodies are limited to 2 MiB and target requests time out after 10 seconds.
 - Recordings replace scalar values with type placeholders. Sensitive subtrees may collapse. Heuristics can miss secrets in paths, keys, metadata and diagnostics. Review files before sharing.
-- Structural comparison ignores scalar value changes, added fields and array length differences. Array elements are compared by index over the shared length. Timings are individual observations.
+- Structural comparison ignores scalar value changes. Strict mode also checks added fields and array lengths. Array elements are compared by index over the shared length. Timings are individual observations.
 - Native and Docker databases are independent. Saved specifications are unencrypted. Removing a library entry does not erase backups. See the [security and quality review](REVIEW.md).
 
 ## Troubleshooting

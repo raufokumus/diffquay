@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## [0.6.0](releases/v0.6.0.md) — Release candidate
+
+- Pin workflow dependencies, check Action bundle paths against the checkout and reject malformed saved suite membership.
 
 - Export and import GET suites as JSON, run bundles without a persistent database and integrate checks with the DiffQuay composite GitHub Action.
 
