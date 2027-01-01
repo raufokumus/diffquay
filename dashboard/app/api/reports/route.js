@@ -1,3 +1,4 @@
+import { guard, localOrigin } from "../../guard.mjs";
 import { DatabaseSync } from "node:sqlite";
 import { execFile } from "node:child_process";
 
@@ -6,18 +7,10 @@ import { existsSync } from "node:fs";
 const file = () => resolve(process.env.DIFFQUAY_DB || "../diffquay.db");
 const send = (data, status = 200) =>
   Response.json(data, { status, headers: { "Cache-Control": "no-store" } });
-function allowed(req) {
-  const host = req.headers.get("host");
-  return (
-    /^(localhost|127\.0\.0\.1):\d+$/.test(host) &&
-    req.headers.get("sec-fetch-site") !== "cross-site" &&
-    (req.method === "GET" ||
-      (req.headers.get("origin") === "http://" + host &&
-        req.headers.get("content-type") === "application/json"))
-  );
-}
 export async function POST(req) {
-  if (!allowed(req)) return send({}, 403);
+  const blocked = guard(req, 4 * 1024 * 1024);
+  if (blocked) return blocked;
+
   const {
     id,
     target,
@@ -25,13 +18,7 @@ export async function POST(req) {
     body,
     confirm,
   } = (await req.json().catch(() => null)) || {};
-  if (
-    !Number.isSafeInteger(id) ||
-    id < 1 ||
-    typeof target !== "string" ||
-    !/^http:\/\/(localhost|127\.0\.0\.1):[1-9]\d{0,4}$/.test(target) ||
-    Number(target.split(":").at(-1)) > 65535
-  )
+  if (!Number.isSafeInteger(id) || id < 1 || !localOrigin(target))
     return send(
       { error: "Use http://localhost:PORT or http://127.0.0.1:PORT." },
       400,
@@ -82,7 +69,9 @@ export async function POST(req) {
   }
 }
 export function GET(req) {
-  if (!allowed(req)) return send({}, 403);
+  const blocked = guard(req, 4 * 1024 * 1024);
+  if (blocked) return blocked;
+
   if (!existsSync(file())) return send({ list: [] });
   let db;
   try {

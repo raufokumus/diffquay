@@ -1,16 +1,12 @@
+import { guard } from "../../guard.mjs";
 import { DatabaseSync } from "node:sqlite";
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 
 export const dynamic = "force-dynamic";
 export function GET(request) {
-  if (
-    !/^(localhost|127\.0\.0\.1)(:\d+)?$/.test(
-      request.headers.get("host") || "",
-    ) ||
-    request.headers.get("sec-fetch-site") === "cross-site"
-  )
-    return new Response(null, { status: 403 });
+  const blocked = guard(request, 0);
+  if (blocked) return blocked;
   const path = resolve(process.env.DIFFQUAY_DB || "../diffquay.db");
   if (!existsSync(path)) return Response.json({ sessions: [], rows: [] });
   let db;

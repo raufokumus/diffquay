@@ -1,5 +1,6 @@
 import BodyEditor, { confirmWrite } from "./body-editor";
 import { preview } from "./privacy.mjs";
+import Contracts from "./contracts";
 import RunHistory from "./run-history";
 import { classify } from "./batch.mjs";
 import BatchResults from "./batch-results";
@@ -8,6 +9,7 @@ import { useState, useRef } from "react";
 import { FileCode2, Upload, Play, Search } from "lucide-react";
 export default function Explorer() {
   const input = useRef();
+  const revision = useRef(0);
   const [past, open] = useState(false),
     [saved, remember] = useState(null),
     [initial, start] = useState(null);
@@ -101,6 +103,7 @@ export default function Explorer() {
         report(null);
         set({
           ...d,
+          documentId: ++revision.current,
           spec: body.spec || d.spec,
           name: file?.name || "Sample contract",
         });
@@ -180,6 +183,14 @@ export default function Explorer() {
             if (f) submit(f);
           }}
         />
+        {!past && (
+          <Contracts
+            key={doc?.documentId || 0}
+            doc={doc}
+            busy={busy}
+            onOpen={submit}
+          />
+        )}
         <button hidden={past} disabled={busy} onClick={() => submit(null)}>
           Load example
         </button>
@@ -199,8 +210,8 @@ export default function Explorer() {
         <>
           {" "}
           <p>
-            Swagger 2.0 or OpenAPI 3.0.x · JSON / YAML · 2 MiB max · File in
-            memory · Results saved locally
+            Swagger 2.0 or OpenAPI 3.0.x · JSON / YAML · 2 MiB max · Save files
+            explicitly · Results saved locally
           </p>
           {saved && (
             <button className="savedRun" onClick={() => history(saved)}>

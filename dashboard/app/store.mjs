@@ -1,3 +1,4 @@
+import { localOrigin } from "./guard.mjs";
 import { scrub, redactPath } from "./privacy.mjs";
 import { createHash } from "node:crypto";
 import { summarize } from "./batch.mjs";
@@ -10,8 +11,7 @@ export function save(db, data) {
     !spec ||
     typeof title !== "string" ||
     typeof version !== "string" ||
-    typeof target !== "string" ||
-    !/^http:\/\/(127\.0\.0\.1|localhost):[1-9]\d{0,4}$/.test(target) ||
+    !localOrigin(target) ||
     !Array.isArray(rows) ||
     !rows.length ||
     (kind === "Single" && rows.length !== 1)
@@ -27,7 +27,7 @@ export function save(db, data) {
         "Unverified",
         "Cancelled",
       ].includes(state) ||
-      typeof op?.Method !== "string" ||
+      !/^(GET|PUT|PATCH|POST|HEAD|OPTIONS|DELETE|TRACE)$/.test(op?.Method) ||
       typeof op.Path !== "string"
     )
       throw new TypeError("Invalid row");

@@ -743,3 +743,45 @@ nav [aria-pressed="true"] {
 .bodyEditor p {
   font-size: 12px;
 }
+.library {
+  max-width: min(740px, 94vw);
+  max-height: 85vh;
+  overflow: auto;
+}
+.library form {
+  display: flex;
+  gap: 10px;
+  margin: 20px 0;
+}
+.library input {
+  background: var(--bg);
+  border: 1px solid var(--line);
+  cursor: text;
+  min-width: 0;
+}
+.revision {
+  padding: 15px 0;
+  border-top: 1px solid var(--line);
+}
+.revision > div {
+  flex: 1;
+  min-width: 160px;
+  overflow-wrap: anywhere;
+}
+.revision strong {
+  display: block;
+}
+.revision code {
+  display: block;
+  color: var(--violet);
+  font-size: 12px;
+  margin-top: 3px;
+}
+.library h2 {
+  margin: 0;
+}
+@media (max-width: 560px) {
+  .revision > div {
+    flex-basis: 100%;
+  }
+}

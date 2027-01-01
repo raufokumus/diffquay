@@ -1,3 +1,4 @@
+import { guard } from "../../guard.mjs";
 import { DatabaseSync } from "node:sqlite";
 import { resolve } from "node:path";
 import { existsSync } from "node:fs";
@@ -30,13 +31,8 @@ async function pdf(html) {
   }
 }
 export async function POST(req) {
-  const host = req.headers.get("host");
-  if (
-    !/^(localhost|127\.0\.0\.1):\d+$/.test(host) ||
-    req.headers.get("origin") !== "http://" + host ||
-    req.headers.get("content-type") !== "application/json"
-  )
-    return new Response(null, { status: 403 });
+  const blocked = guard(req, 4096);
+  if (blocked) return blocked;
   const { id, format } = (await req.json().catch(() => null)) || {};
   if (!Number.isSafeInteger(id) || id < 1 || !["pdf", "html"].includes(format))
     return new Response(null, { status: 400 });
