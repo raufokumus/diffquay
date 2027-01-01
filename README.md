@@ -53,7 +53,17 @@ Build both components as described below. In **Contracts**, select **Open contra
 
 To try both outcomes, start `node demo.cjs`, select **Load example** and validate against `http://localhost:3000`. Change the port to 4000 to see a balance type mismatch.
 
-The explorer checks documented status codes, content type, empty responses and JSON schemas. Non-JSON bodies or missing schemas are marked unverified. It does not validate response headers beyond Content-Type or use server base paths, auth or query parameters. GET is the default. POST, PUT and PATCH require individual confirmation. Uploaded files remain in memory. Validation summaries are saved locally. Response values are inspected locally without storage. Previously captured shapes cannot reproduce full validation.
+The explorer checks documented status codes, content type, empty responses and JSON schemas. Non-JSON bodies or missing schemas are marked unverified. It does not validate response headers beyond Content-Type or use server base paths, auth or query parameters. GET is the default. POST, PUT and PATCH require individual confirmation. Uploaded files stay in memory unless explicitly saved to the library. Validation summaries are saved locally. Response values are inspected locally without storage. Previously captured shapes cannot reproduce full validation.
+
+### Contract library
+
+![Saved Swagger and OpenAPI revisions](dashboard/library.png)
+
+Open **Contracts → Open contract**, select a self-contained Swagger 2.0 or OpenAPI 3.0.x file and choose **Save to library**. Confirm only after removing real credentials and sensitive examples. Uploading and validating alone do not save the source.
+
+Use **Library** to search by title or version, reopen a revision, download its JSON or YAML source, or remove it after confirmation. Each distinct text becomes an independent revision, including edits that keep the same API version. Identical text reuses the existing revision. Removing a revision leaves historical validation results intact.
+
+Native and Docker installations use separate SQLite stores. The library shares the local history database and stores the complete contract text unencrypted. The library is for a trusted single-user environment. There is no application login. See [security and quality review](REVIEW.md).
 
 ### JSON writes and masking
 
@@ -98,11 +108,11 @@ Open **Contracts → Test history** without reloading a specification. Both indi
 
 Series are grouped by the exact file contents, target origin, validation mode and operation list. Even a formatting edit starts a new series. Parameter values can vary. Each point is one run in execution order. Changes are percentage points versus the preceding run on that page. Stopped runs and unavailable scores leave gaps. Coverage can still be zero when there is no score.
 
-The dashboard retains contract title, version, a series identifier, target, operation templates, status, timings and diagnostic messages in diffquay.db. Keep the database private. Contract source, entered path values and response bodies are not persisted. The dashboard saves at the end of each run. Closing the browser mid-run can lose that result. Earlier in-memory results cannot be recovered.
+The dashboard retains contract title, version, a series identifier, target, operation templates, status, timings and diagnostic messages in diffquay.db. Keep the database private. Validation history excludes the contract source, entered path values and response bodies. The dashboard saves at the end of each run. Closing the browser mid-run can lose that result. Earlier in-memory results cannot be recovered.
 
 ## Run the demo
 
-Use Go 1.22.5+ and Node.js 24. Start at the repository root in PowerShell.
+Use Go 1.26+ and Node.js 24. Start at the repository root in PowerShell.
 
 ```powershell
 go build -trimpath -o diffquay.exe .
@@ -153,4 +163,4 @@ Keep the dashboard on loopback. There is no login. Use trusted local test servic
 
 ## Verification
 
-Run `go test ./...` and `go vet ./...` at the root. Run `npm ci` and `npm run build` in dashboard. GitHub Actions repeats these checks on pushes and pull requests. Version tags also produce a Windows x64 CLI artifact.
+Run `go test ./...` and `go vet ./...` at the root. Run `npm ci` and `npm run build` in dashboard. GitHub Actions also checks Go dependency integrity, runs govulncheck, audits production npm dependencies and runs dashboard tests on pushes and pull requests. Version tags also produce a Windows x64 CLI artifact.
