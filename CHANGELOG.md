@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Save named comparison profiles per API target in the Traffic inspector. Preview, rename, update, copy or delete profiles without changing previous reports.
+
 - Added strict comparison and JSON Pointer exclusions to session replay, individual reports and the Traffic inspector. Reports retain a snapshot of the applied rules.
 
 - Added an offline `diff` command with optional strict structural checks, repeatable JSON Pointer exclusions and machine-readable output.

@@ -246,6 +246,7 @@ export default function Replay({ selected, visible, sample }) {
               open={editing}
               toggle={setEditing}
               key={target}
+              target={target}
               rules={rules}
               change={setRules}
               busy={!!busy}

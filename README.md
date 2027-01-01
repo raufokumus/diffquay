@@ -160,6 +160,23 @@ The dashboard accepts 32 distinct paths of up to 256 UTF-16 code units each. Use
 
 Replace `1` with a recorded request ID. Session replay supports SQLite and JSONL. The report command saves one result and prints its ID. Write replay still requires an explicit method and fresh JSON.
 
+### Comparison profiles
+
+<details><summary>View the comparison profile editor</summary>
+
+![A saved Billing checks profile with strict mode enabled and one excluded JSON path](dashboard/profiles.png)
+
+</details>
+
+In **Traffic**, enter the **Replay target** before opening **Rules**. Profiles are available with real recordings or an empty history. The simulated demo uses fixed comparisons.
+
+1. Set strict mode and excluded paths. Enter a name such as `Invoices` and click **Save profile**. This saves a local copy. **Apply rules** activates the displayed settings for the next single or filtered replay.
+2. Choose a **Saved profile** to preview its rules. **Update profile** saves edits, including renames. **Save as new** creates a separate copy. Names are unique per target, so two different ports can each have an `Invoices` profile.
+3. Changing the target clears active rules. Selecting a profile under **Other targets** leaves the replay URL unchanged. Review the paths before applying them or saving a copy for this target.
+4. **Delete** asks for confirmation. Deleting a profile keeps the current rules and past reports intact. **Reset rules** clears the active comparison settings. **Cancel** discards unapplied edits but does not undo a save or deletion.
+
+Profiles store the name, exact local origin, strict mode and excluded paths in the dashboard SQLite database. Keep secrets out of names and paths. Reports preserve the rules used at replay time, independent of later profile edits. If another tab changes a profile, reopen **Rules** before editing it again.
+
 ## Contract checks
 
 DiffQuay reads self-contained **Swagger 2.0** and **OpenAPI 3.0.x** files in JSON or YAML. Internal references are supported. External references and OpenAPI 3.1 are unsupported.
@@ -279,7 +296,7 @@ go test ./...
 go vet ./...
 cd dashboard
 npm ci
-node --test batch.test.mjs store.test.mjs export.test.mjs privacy.test.mjs library.test.mjs rules.test.mjs
+node --test batch.test.mjs store.test.mjs export.test.mjs privacy.test.mjs library.test.mjs rules.test.mjs profiles.test.mjs
 npm run build
 ```
 

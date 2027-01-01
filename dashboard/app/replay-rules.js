@@ -1,8 +1,11 @@
+import Profiles, { sameRules } from "./replay-profiles";
 import { SlidersHorizontal, RotateCcw } from "lucide-react";
 import { useState } from "react";
 import { defaults, ruleError } from "./rules.mjs";
 
-export default function Rules({ rules, change, busy, open, toggle }) {
+export default function Rules({ target, rules, change, busy, open, toggle }) {
+  const [selected, select] = useState(null);
+  const [applied, setApplied] = useState(null);
   const [text, setText] = useState("");
   const [strict, setStrict] = useState(false);
   const draft = {
@@ -11,11 +14,12 @@ export default function Rules({ rules, change, busy, open, toggle }) {
   };
   const error = ruleError(draft);
   function edit() {
+    select(null);
     setText(rules.ignore.join("\n"));
     setStrict(rules.strict);
     toggle(true);
   }
-  const active = rules.strict || rules.ignore.length > 0;
+  const active = applied || rules.strict || rules.ignore.length > 0;
   return (
     <>
       <button
@@ -28,6 +32,7 @@ export default function Rules({ rules, change, busy, open, toggle }) {
         <SlidersHorizontal /> Rules
         {active && (
           <b>
+            {applied && <span className="profileBadge">{applied.name} · </span>}
             {rules.strict ? "Strict" : "Default"} · {rules.ignore.length}{" "}
             excluded
           </b>
@@ -39,11 +44,29 @@ export default function Rules({ rules, change, busy, open, toggle }) {
           onSubmit={(e) => {
             e.preventDefault();
             if (!error) {
+              setApplied(
+                selected && sameRules(selected.rules, draft) ? selected : null,
+              );
               change(draft);
               toggle(false);
             }
           }}
         >
+          <Profiles
+            target={target}
+            draft={draft}
+            invalid={!!error}
+            applied={applied}
+            select={select}
+            selected={selected}
+            load={(r) => {
+              setText(r.ignore.join("\n"));
+              setStrict(r.strict);
+            }}
+            onDelete={(id) => {
+              if (applied?.id === id) setApplied(null);
+            }}
+          />
           <strong>Comparison rules</strong>
           <p>
             Applies to every request in this replay. HTTP status and body
@@ -80,6 +103,7 @@ export default function Rules({ rules, change, busy, open, toggle }) {
             <button
               type="button"
               onClick={() => {
+                setApplied(null);
                 change(defaults);
                 toggle(false);
               }}

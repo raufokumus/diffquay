@@ -24,9 +24,9 @@ On Windows build `diffquay.exe` and use `.\diffquay.exe`. The example exits with
 
 Use [replay rules](README.md#replay-rules) in the CLI or Traffic inspector. Each new report stores the rules used. Existing reports open with default settings. Status and body presence checks always run.
 
-## 3. Dashboard presets — planned
+## 3. Dashboard presets — implemented on main
 
-Let users save named comparison rules locally, preview their effect and see which exclusions were applied. Require an explicit choice before applying a preset to another target.
+[Comparison profiles](README.md#comparison-profiles) store named rules in SQLite for each local API origin. Preview and apply a profile, update it, or copy it to another target.
 
 ## 4. CI checks — planned
 
