@@ -101,7 +101,7 @@ jobs:
           cd dist
           bin=diffquay
           if [[ $TARGET == windows-* ]]; then
-            unzip "diffquay-$TARGET.zip"
+            python -m zipfile -e "diffquay-$TARGET.zip" .
             bin=diffquay.exe
           else
             tar xzf "diffquay-$TARGET.tar.gz"
