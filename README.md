@@ -6,6 +6,26 @@ Replay local HTTP requests against a second API version. Compare response types,
 
 ![Side-by-side replay in sample mode](dashboard/comparison.png)
 
+## One-command Docker setup
+
+With Docker Compose v2 or later and Linux containers, run this from the repository root.
+
+```sh
+docker compose up --build -d --wait
+```
+
+Open [DiffQuay on port 4311](http://127.0.0.1:4311). The first build downloads Go, Node.js and Chromium. Set DIFFQUAY_PORT before startup to change the host port. No local Go or Node.js installation is required.
+
+Choose **Contracts → Load example**, set the origin to http://localhost:4000 and choose **Validate all**. Select **View saved run** to export a report. The two demo APIs share the dashboard network namespace. Inside Compose, localhost refers to that namespace, not your computer. For another trusted service, use a Compose override with `network_mode: service:dashboard` and an unused internal port. For APIs already running on the host, use the native dashboard below.
+
+SQLite lives in the named history volume, separate from native history. Stop with `docker compose down`. Keep the volume to retain your data. The included Go CLI is available via `docker compose exec dashboard /app/diffquay --help`.
+
+## Export a validation report
+
+Open **Contracts → Test history**, select the series and run, then choose **HTML** or **PDF**. Both formats include the chosen run's findings and up to 30 runs ending at that test. The HTML is self-contained. The PDF uses A4 pages. Review endpoint names, target origins and diagnostics before sharing.
+
+Docker includes Chromium. For native PDF export install Microsoft Edge on Windows or Google Chrome elsewhere, or set DIFFQUAY_BROWSER to an absolute Chromium executable path before starting the dashboard. HTML export needs no server-side browser.
+
 ## API contracts · v0.4 preview
 
 Validate a single file or compare a baseline and a proposed contract. No running server is required.
@@ -112,6 +132,7 @@ Keep the dashboard on loopback. There is no login. Use trusted local test servic
 ## Verification
 
 Run `go test ./...` and `go vet ./...` at the root. Run `npm ci` and `npm run build` in dashboard. GitHub Actions repeats these checks on pushes and pull requests. Version tags also produce a Windows x64 CLI artifact.
+
 
 
 

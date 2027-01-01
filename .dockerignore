@@ -1,0 +1,11 @@
+*
+!*.go
+!go.mod
+!go.sum
+!contracts/openapi.yaml
+!before.json
+!after.json
+!demo.cjs
+!dashboard/package*.json
+!dashboard/next.config.mjs
+!dashboard/app/**

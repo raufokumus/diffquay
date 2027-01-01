@@ -1,0 +1,25 @@
+name: diffquay
+services:
+  dashboard:
+    build: .
+    image: diffquay-local:0.4
+    init: true
+    ports:
+      - "127.0.0.1:${DIFFQUAY_PORT:-4311}:4310"
+    volumes:
+      - history:/data
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4310/api/runs').then(r=>process.exit(r.ok?0:1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+  demo:
+    image: diffquay-local:0.4
+    pull_policy: never
+    network_mode: service:dashboard
+    depends_on:
+      dashboard:
+        condition: service_healthy
+    command: ["node","../demo.cjs"]
+volumes:
+  history:
