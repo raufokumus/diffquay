@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Group recorded GET requests in Dashboard suites and compare saved replay outcomes, HTTP status, latency and findings across runs.
+
 - Compare directories of JSON snapshots with `diff --batch`, including portable profile support and per-file JSON results.
 
 ## [0.5.0](releases/v0.5.0.md) — 2027-01-01

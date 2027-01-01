@@ -4,8 +4,8 @@
 
 1. **Available on main** — Compare two snapshot directories offline with one shared profile. Run `diff --batch` locally or in a CI job.
 2. **Planned** — Add per-file thresholds and JUnit test cases so a failing endpoint is visible in the CI test summary.
-3. **Planned** — Let users select saved recordings in Traffic, preview the target and run a read-only replay suite. Keep write requests out of the initial version.
-4. **Planned** — Save suite results in SQLite and show newly failing and recovered endpoints across runs.
+3. **Available on main** — Group saved GET recordings in [Suites](README.md#regression-suites), review the target and replay sequentially.
+4. **Available on main** — Save results in SQLite and compare any two of the latest 30 runs.
 
 ### Try a batch from a source build
 

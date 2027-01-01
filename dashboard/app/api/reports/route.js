@@ -1,7 +1,7 @@
-import { defaults, ruleArgs, ruleError } from "../../rules.mjs";
+import { defaults, ruleError } from "../../rules.mjs";
 import { guard, localOrigin } from "../../guard.mjs";
 import { DatabaseSync } from "node:sqlite";
-import { execFile } from "node:child_process";
+import { runReport } from "../../run-report.mjs";
 
 import { resolve } from "node:path";
 import { existsSync } from "node:fs";
@@ -30,10 +30,6 @@ export async function POST(req) {
   if (!existsSync(file()))
     return send({ error: "Recording database missing." }, 404);
   try {
-    const bin = resolve(
-      process.env.DIFFQUAY_BIN ||
-        (process.platform === "win32" ? "../diffquay.exe" : "../diffquay"),
-    );
     const write = method !== "GET";
     if (
       write &&
@@ -43,24 +39,9 @@ export async function POST(req) {
         Buffer.byteLength(body) > 2097152)
     )
       return send({ error: "A confirmed JSON write is required." }, 400);
-    const stdout = await new Promise((resolve, reject) => {
-      const child = execFile(
-        bin,
-        [
-          "report",
-          file(),
-          String(id),
-          target,
-          ...ruleArgs(rules),
-          ...(write ? ["--write", method] : []),
-        ],
-        { timeout: 16000, windowsHide: true },
-        (err, out) => (err ? reject(err) : resolve(out)),
-      );
-      child.stdin.on("error", () => {});
-      child.stdin.end(write ? body : "");
+    return send({
+      id: await runReport(file(), id, target, rules, method, body),
     });
-    return send({ id: Number(stdout.trim()) });
   } catch (e) {
     return send(
       {

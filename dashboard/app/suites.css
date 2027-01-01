@@ -1,0 +1,115 @@
+.suites {
+  max-width: 1100px;
+  overflow-wrap: anywhere;
+}
+.suites section {
+  flex-wrap: wrap;
+}
+.suiteBox {
+  margin-top: 24px;
+  padding: 24px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.suiteBox h2 {
+  font-size: 20px;
+  margin: 0;
+}
+.suiteFields {
+  margin: 24px 0 14px;
+  align-items: flex-end;
+}
+.suiteFields > label {
+  display: grid;
+  gap: 8px;
+  flex: 1 1 230px;
+  min-width: 0;
+  font-size: 13px;
+}
+.suiteBox :is(input, select) {
+  min-width: 0;
+  max-width: 100%;
+  background: var(--bg);
+  accent-color: var(--mint);
+}
+.suiteFields > .rulePanel {
+  flex-basis: 100%;
+  min-width: 0;
+}
+.suiteBar {
+  border-top: 1px solid var(--line);
+  padding: 18px 0 8px;
+  margin-top: 20px;
+  gap: 18px;
+}
+.suiteList {
+  max-height: 420px;
+  overflow: auto;
+}
+.suitePick,
+.suiteGrid {
+  display: grid;
+  align-items: center;
+  gap: 12px;
+  padding: 15px 6px;
+  border-top: 1px solid var(--line);
+}
+.suitePick {
+  grid-template-columns: auto auto 1fr auto;
+  cursor: pointer;
+}
+.suitePick:hover,
+.suitePick:has(:checked) {
+  background: color-mix(in srgb, var(--violet) 9%, var(--surface));
+}
+.suiteGrid {
+  grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr));
+}
+.suiteGrid p {
+  margin: 5px 0 0;
+  font-size: 12px;
+}
+.suiteGood {
+  color: var(--mint);
+}
+.suiteHead span {
+  font-weight: 600;
+}
+.suiteHead {
+  margin-top: 12px;
+}
+@media (max-width: 700px) {
+  header nav {
+    order: 5;
+    width: 100%;
+  }
+  .suiteBox {
+    padding: 14px;
+  }
+  .suitePick {
+    grid-template-columns: auto auto 1fr;
+  }
+  .suitePick span {
+    grid-column: 2/-1;
+  }
+  .suiteGrid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .suiteGrid > :first-child {
+    grid-column: 1/-1;
+  }
+  .suiteHead > :first-child {
+    display: none;
+  }
+  .suiteGrid span {
+    font-size: 12px;
+  }
+}
+.suiteGrid summary {
+  cursor: pointer;
+  color: var(--violet);
+  font-size: 12px;
+  margin-top: 6px;
+}

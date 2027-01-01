@@ -1,4 +1,5 @@
 "use client";
+import Suites from "./suites";
 import Explorer from "./explorer";
 import Replay from "./replay";
 import { useEffect, useState } from "react";
@@ -55,7 +56,9 @@ function types(v) {
       : typeof v;
 }
 export default function Page() {
-  const [contracts, tab] = useState(false);
+  const [view, tab] = useState("traffic");
+  const contracts = view === "contracts",
+    suites = view === "suites";
   const [data, set] = useState(null),
     [error, fail] = useState(""),
     [sample, preview] = useState(false),
@@ -66,7 +69,7 @@ export default function Page() {
     [q, search] = useState(""),
     [status, filter] = useState("all");
   useEffect(() => {
-    if (sample || contracts) return;
+    if (sample || view !== "traffic") return;
     let active = true,
       timer;
     async function load() {
@@ -92,7 +95,7 @@ export default function Page() {
       active = false;
       clearTimeout(timer);
     };
-  }, [sample, session, id, paused, contracts]);
+  }, [sample, session, id, paused, view]);
   const { sessions, rows } = (sample ? demo : data) || {
     sessions: [],
     rows: [],
@@ -121,16 +124,22 @@ export default function Page() {
           DiffQuay
         </strong>
         <nav>
-          <button aria-pressed={!contracts} onClick={() => tab(false)}>
+          <button
+            aria-pressed={view === "traffic"}
+            onClick={() => tab("traffic")}
+          >
             Traffic
           </button>
-          <button aria-pressed={contracts} onClick={() => tab(true)}>
+          <button aria-pressed={contracts} onClick={() => tab("contracts")}>
             Contracts
+          </button>
+          <button aria-pressed={suites} onClick={() => tab("suites")}>
+            Suites
           </button>
         </nav>
         <div className="grow" />
         <button
-          hidden={contracts}
+          hidden={view !== "traffic"}
           onClick={() => {
             reset(0);
             preview(!sample);
@@ -145,7 +154,8 @@ export default function Page() {
       <div hidden={!contracts}>
         <Explorer />
       </div>
-      <article hidden={contracts}>
+      {suites && <Suites />}
+      <article hidden={view !== "traffic"}>
         <section>
           <h1>Traffic inspector</h1>
           <div className="grow" />

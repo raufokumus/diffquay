@@ -110,6 +110,17 @@ npm start
 
 Run `node demo.cjs` from the repository root in a separate terminal to start both demo APIs. **Traffic → Try demo → Preview comparison** also works without a server and does not save a replay.
 
+## Regression suites
+
+Available on the v0.6 development branch (`main`). Rebuild the dashboard and CLI together or use `docker compose up --build -d --wait`.
+
+1. Open **Suites** and select up to 20 of the latest 300 unmasked GET recordings. Filter by path and check the recording and session IDs. Simulated traffic and writes are excluded.
+2. Name the suite, review the local target and optionally apply a profile under **Rules**. **Save suite** stores a fixed selection, target and rules in SQLite. Create another suite to change them.
+3. Choose **Run suite** to send real GET requests in selection order. Use a test API you control. A replay error leaves the remaining requests in the queue.
+4. Select **Run** and **Compare with** to review two of the latest 30 runs. Each replay checks the original recording. A pass becoming a mismatch is a regression. The reverse is a recovery. Errors are tracked separately. Expand **Findings** for structural details.
+
+Deleting a suite removes its run history and keeps the original recordings and individual replay reports. The 30-run window limits the view only.
+
 ## CLI reference
 
 Examples use `./diffquay`. In PowerShell use `.\diffquay.exe` and `curl.exe`. Inside Compose, use `docker compose exec dashboard /app/diffquay --help`. Pass `--db /data/diffquay.db` to share the dashboard database with CLI commands that accept `--db`.
