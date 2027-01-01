@@ -17,6 +17,8 @@ export function GET(request) {
   try {
     db = new DatabaseSync(path, { readOnly: true });
     db.exec("PRAGMA busy_timeout=1000; BEGIN");
+    if (!db.prepare("SELECT 1 FROM sqlite_master WHERE name='sessions'").get())
+      return Response.json({ sessions: [], rows: [] });
     const sessions = db
       .prepare(
         "SELECT id,target,started FROM sessions ORDER BY id DESC LIMIT 100",
