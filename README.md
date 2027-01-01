@@ -33,7 +33,7 @@ Build both components as described below. In **Contracts**, select **Open contra
 
 To try both outcomes, start `node demo.cjs`, select **Load example** and validate against `http://localhost:3000`. Change the port to 4000 to see a balance type mismatch.
 
-The explorer checks documented status codes, content type, empty responses and JSON schemas. Non-JSON bodies or missing schemas are marked unverified. It does not validate response headers beyond Content-Type or use server base paths, auth or query parameters. Only GET can be executed. Files and live results are session-only. Response values are inspected locally without storage. Previously captured shapes cannot reproduce full validation.
+The explorer checks documented status codes, content type, empty responses and JSON schemas. Non-JSON bodies or missing schemas are marked unverified. It does not validate response headers beyond Content-Type or use server base paths, auth or query parameters. Only GET can be executed. Uploaded files remain in memory. Validation summaries are saved locally. Response values are inspected locally without storage. Previously captured shapes cannot reproduce full validation.
 
 ### Batch validation
 
@@ -44,9 +44,19 @@ Choose **Validate all** to run eligible GET operations sequentially. Searching b
 - Compatibility = matches / (matches + mismatches). A dash means no conclusive results.
 - Coverage = (matches + mismatches) / all operations in the current scope.
 - Missing path values, non-GET methods, network errors, unverified responses and cancellations reduce coverage without affecting compatibility. Undocumented HTTP status codes count as mismatches. Each operation has equal weight.
-- Results stay in memory. Changing the contract, filter, origin or path inputs clears the batch. A single response check does not update a previous batch.
+- Changing the contract, filter, origin or path inputs clears the current view but preserves saved runs. A single response check does not update a previous batch.
 
 For a mixed result, load the example against port 4000. Without an ID, two requests run and one is skipped. Expect 50% compatibility and 66.7% coverage. Enter 42 for the skipped operation and run all three for 33.3% compatibility and 100% coverage.
+
+### Test history
+
+![Example trend with seven local batch runs](dashboard/trends.png)
+
+Open **Contracts → Test history** without reloading a specification. Both individual checks and completed or stopped batches save to SQLite. Select a chart point or use the saved run selector to inspect the timestamp, counts and endpoint findings. Arrows page through 30 runs at a time.
+
+Series are grouped by the exact file contents, target origin, validation mode and operation list. Even a formatting edit starts a new series. Parameter values can vary. Each point is one run in execution order. Changes are percentage points versus the preceding run on that page. Stopped runs and unavailable scores leave gaps. Coverage can still be zero when there is no score.
+
+The dashboard retains contract title, version, a series identifier, target, operation templates, status, timings and diagnostic messages in diffquay.db. Keep the database private. Contract source, entered path values and response bodies are not persisted. The dashboard saves at the end of each run. Closing the browser mid-run can lose that result. Earlier in-memory results cannot be recovered.
 
 ## Run the demo
 
@@ -102,6 +112,7 @@ Keep the dashboard on loopback. There is no login. Use trusted local test servic
 ## Verification
 
 Run `go test ./...` and `go vet ./...` at the root. Run `npm ci` and `npm run build` in dashboard. GitHub Actions repeats these checks on pushes and pull requests. Version tags also produce a Windows x64 CLI artifact.
+
 
 
 
