@@ -1,166 +1,260 @@
+![DiffQuay — Replay requests. Compare responses. Check API contracts.](brand/github-banner.png)
+
 # DiffQuay
 
-[![Verify and package](https://github.com/raufokumus/diffquay/actions/workflows/verify.yml/badge.svg)](https://github.com/raufokumus/diffquay/actions)
+[![Build and tests](https://github.com/raufokumus/diffquay/actions/workflows/verify.yml/badge.svg)](https://github.com/raufokumus/diffquay/actions/workflows/verify.yml)
+[![API contracts](https://github.com/raufokumus/diffquay/actions/workflows/contracts.yml/badge.svg)](https://github.com/raufokumus/diffquay/actions/workflows/contracts.yml)
 
-Replay local HTTP requests against a second API version. Compare response types, missing fields, HTTP status codes and body presence. Inspect the evidence in a local Next.js dashboard.
+**A local API testing toolkit for Go, HTTP and OpenAPI workflows.** Record a baseline, replay requests against another build and inspect changes in a browser or terminal. DiffQuay works with HTTP services written in any language.
 
-![Side-by-side replay in sample mode](dashboard/comparison.png)
+**v0.4.0 preview** · [Quick start](#quick-start) · [CLI](#cli-reference) · [Contract checks](#contract-checks) · [Privacy](#privacy-and-limits) · [Development](#development)
 
-## One-command Docker setup
+## What does it catch?
 
-With Docker Compose v2 or later and Linux containers, run this from the repository root.
+Both builds of a billing API return HTTP 200. One returns a numeric balance, the other returns a string. A client doing arithmetic can break even though every status check passes.
+
+| Recorded | Replayed | Finding |
+| --- | --- | --- |
+| `"balance": 1250` | `"balance": "1250"` | Type changed |
+| `"name": "Rauf"` | `"full_name": "Rauf"` | `name` disappeared. DiffQuay does not infer a rename. |
+
+![The replay inspector highlights a removed field and a changed type in a sample order](dashboard/comparison.png)
+
+| If you have… | Start here | What is compared |
+| --- | --- | --- |
+| Two response files | [Offline comparison](#offline-comparison) | JSON structure |
+| Two local API builds | [Record and replay](#record-and-replay) | Status, body presence and response structure |
+| A specification and a running API | [Contract explorer](#contract-explorer) | Live response against a declared operation |
+| Two specifications | [Contract checks](#contract-checks) | Potentially incompatible changes before deployment |
+
+## Quick start
+
+From a checkout, choose Docker for the bundled demo or a native installation for services running directly on your computer.
+
+```sh
+git clone https://github.com/raufokumus/diffquay.git
+cd diffquay
+```
+
+### Docker Compose
+
+Install Docker with Compose v2 or later and Linux containers. Run the following command from the repository root.
 
 ```sh
 docker compose up --build -d --wait
 ```
 
-Open [DiffQuay on port 4311](http://127.0.0.1:4311). The first build downloads Go, Node.js and Chromium. Set DIFFQUAY_PORT before startup to change the host port. No local Go or Node.js installation is required.
+1. Open [the dashboard](http://127.0.0.1:4311) and select **Contracts → Load example**.
+2. Leave **Local API origin** at `http://localhost:3000`. Select **GET /api/users/42** and click **Validate response**.
+3. Change the port to `4000` and validate again. The second API returns a string where the contract requires a number.
+4. Click **Validate all** without filling in the ID parameter. Expect **50% compatibility** and **33.3% coverage**. Two of the six operations ran. One matched, one failed, three writes were excluded and one GET lacked a path value.
+5. Choose **View saved run** to review the evidence and download an HTML or PDF report.
 
-Choose **Contracts → Load example**, set the origin to http://localhost:4000 and choose **Validate all**. Select **View saved run** to export a report. The two demo APIs share the dashboard network namespace. Inside Compose, localhost refers to that namespace, not your computer. For another trusted service, use a Compose override with `network_mode: service:dashboard` and an unused internal port. For APIs already running on the host, use the native dashboard below.
+The first build downloads Go, Node.js and Chromium. The demo services share the dashboard container’s network namespace. Inside Compose, `localhost` refers to that namespace. For a custom service, use a Compose override with `network_mode: service:dashboard` and a free internal port, or use the native setup.
 
-SQLite lives in the named history volume, separate from native history. Stop with `docker compose down`. Keep the volume to retain your data. The included Go CLI is available via `docker compose exec dashboard /app/diffquay --help`.
+Stop the stack with `docker compose down`. Keep the named `history` volume to retain your data.
 
-## Export a validation report
+### Native setup
 
-Open **Contracts → Test history**, select the series and run, then choose **HTML** or **PDF**. Both formats include the chosen run's findings and up to 30 runs ending at that test. The HTML is self-contained. The PDF uses A4 pages. Review endpoint names, target origins and diagnostics before sharing.
+Use **Go 1.26+** for the CLI and **Node.js 24** for the dashboard and demo. The CLI can run independently.
 
-Docker includes Chromium. For native PDF export install Microsoft Edge on Windows or Google Chrome elsewhere, or set DIFFQUAY_BROWSER to an absolute Chromium executable path before starting the dashboard. HTML export needs no server-side browser.
-
-## API contracts · v0.4 preview
-
-Validate a single file or compare a baseline and a proposed contract. No running server is required.
-
-```powershell
-.\diffquay.exe spec contracts/openapi.yaml
-.\diffquay.exe spec contracts/openapi.yaml testdata/breaking.json
+```sh
+# Linux or macOS
+go build -trimpath -o diffquay .
 ```
 
-The second example intentionally exits with 1. It detects a removed name and a changed balance type. Exit 0 means no tracked changes, 1 indicates compatibility findings and 2 indicates an input or validation error.
-
-Use self-contained Swagger 2.0 or OpenAPI 3.0.x in JSON or YAML. Internal references are resolved. External references and OpenAPI 3.1 are unsupported. The example tracks the demo API, not the dashboard internals.
-
-### GitHub pull requests
-
-Place complete specifications under contracts/ using .yaml, .yml or .json. The **OpenAPI compatibility** job validates files on push. On pull requests it compares the base commit against the proposed merge by file path. A deleted or renamed contract fails the check. New files must validate. Read the Actions job summary for findings. To enforce the check before merging, a repository administrator must make it required in branch rules.
-
-Tracked signals include removed operations, response codes and media types, newly required inputs, removed properties, explicit type changes and weakened response guarantees. This is a conservative review aid. It does not fully model composed schemas, security rules, enums, formats or numeric constraints. The CLI comparison does not inspect captured traffic.
-
-## Contract explorer
-
-![Live JSON type mismatch](dashboard/explorer.png)
-
-Build both components as described below. In **Contracts**, select **Open contract** for a local JSON or YAML file up to 2 MiB. Search by method, path or summary. Select a GET operation, fill its path parameters and enter an explicit local HTTP origin. **Validate response** sends a new request, never to an address inferred from the specification.
-
-To try both outcomes, start `node demo.cjs`, select **Load example** and validate against `http://localhost:3000`. Change the port to 4000 to see a balance type mismatch.
-
-The explorer checks documented status codes, content type, empty responses and JSON schemas. Non-JSON bodies or missing schemas are marked unverified. It does not validate response headers beyond Content-Type or use server base paths, auth or query parameters. GET is the default. POST, PUT and PATCH require individual confirmation. Uploaded files stay in memory unless explicitly saved to the library. Validation summaries are saved locally. Response values are inspected locally without storage. Previously captured shapes cannot reproduce full validation.
-
-### Contract library
-
-![Saved Swagger and OpenAPI revisions](dashboard/library.png)
-
-Open **Contracts → Open contract**, select a self-contained Swagger 2.0 or OpenAPI 3.0.x file and choose **Save to library**. Confirm only after removing real credentials and sensitive examples. Uploading and validating alone do not save the source.
-
-Use **Library** to search by title or version, reopen a revision, download its JSON or YAML source, or remove it after confirmation. Each distinct text becomes an independent revision, including edits that keep the same API version. Identical text reuses the existing revision. Removing a revision leaves historical validation results intact.
-
-Native and Docker installations use separate SQLite stores. The library shares the local history database and stores the complete contract text unencrypted. The library is for a trusted single-user environment. There is no application login. See [security and quality review](REVIEW.md).
-
-### JSON writes and masking
-
-Choose **Contracts → Load example**, select POST, PUT or PATCH on /api/users/42 and enter `{"name":"Test","password":"demo-only"}`. Expand **Masked preview** to inspect what will be hidden, then confirm a single send. The demo server returns a static response without storing your changes. Real test APIs can modify data. Never retry a timed-out write without checking its effect.
-
-- Live validation checks the declared application/json request schema when present. Single writes require valid JSON up to 2 MiB. Multipart and JSON Patch media types are not supported.
-- The editor displays your input. Confirming sends the original JSON to the local service. The proxy also returns the original response to its caller. The local history stores type placeholders instead of scalar values. Sensitive subtrees can be collapsed, so their inner changes may not be detected.
-- Masking recognizes common password, token, API key, cookie, email, payment and other secret fields. It also checks paths and dynamic keys for patterns such as email addresses and long identifiers. This is heuristic. Review paths, property names, contract metadata and diagnostics before sharing. Previous records and exported files are unchanged.
-- A masked route cannot be replayed. In **Traffic**, select an individual write and supply a fresh body. Batches skip writes. A replay sends to the selected target without contract validation.
-
-For native recording, opt in explicitly. Every accepted write to that recorder is forwarded without a second prompt. Keep it on a trusted test machine.
-
 ```powershell
-.\diffquay.exe record --allow-writes --target http://localhost:3000
-```
-
-Send a request from a separate terminal and use its actual request ID for replay. The method must match the saved request.
-
-```powershell
-Invoke-RestMethod http://127.0.0.1:8787/api/users/42 -Method Patch -ContentType application/json -Body '{"name":"Test"}'
-'{"name":"Replay"}' | .\diffquay.exe report diffquay.db 1 http://localhost:4000 --write PATCH
-```
-
-### Batch validation
-
-![Compatibility and coverage across three operations](dashboard/score.png)
-
-Choose **Validate all** to run eligible GET operations sequentially. Searching by method, path or summary narrows the batch to **Validate filtered**. The button count is the number of requests ready to send. Select a skipped path and supply its path values to include it on the next run. **Stop after current** keeps completed results. Select a result to inspect details.
-
-- Compatibility = matches / (matches + mismatches). A dash means no conclusive results.
-- Coverage = (matches + mismatches) / all operations in the current scope.
-- Missing path values, non-GET methods, network errors, unverified responses and cancellations reduce coverage without affecting compatibility. Undocumented HTTP status codes count as mismatches. Each operation has equal weight.
-- Changing the contract, filter, origin or path inputs clears the current view but preserves saved runs. A single response check does not update a previous batch.
-
-For a mixed result, load the example against port 4000. Without an ID, two GET requests run and four operations are skipped. Expect 50% compatibility and 33.3% coverage. Enter 42 for the skipped GET operation and run all three reads for 33.3% compatibility and 50% coverage. The three writes remain excluded.
-
-### Test history
-
-![Example trend with seven local batch runs](dashboard/trends.png)
-
-Open **Contracts → Test history** without reloading a specification. Both individual checks and completed or stopped batches save to SQLite. Select a chart point or use the saved run selector to inspect the timestamp, counts and endpoint findings. Arrows page through 30 runs at a time.
-
-Series are grouped by the exact file contents, target origin, validation mode and operation list. Even a formatting edit starts a new series. Parameter values can vary. Each point is one run in execution order. Changes are percentage points versus the preceding run on that page. Stopped runs and unavailable scores leave gaps. Coverage can still be zero when there is no score.
-
-The dashboard retains contract title, version, a series identifier, target, operation templates, status, timings and diagnostic messages in diffquay.db. Keep the database private. Validation history excludes the contract source, entered path values and response bodies. The dashboard saves at the end of each run. Closing the browser mid-run can lose that result. Earlier in-memory results cannot be recovered.
-
-## Run the demo
-
-Use Go 1.26+ and Node.js 24. Start at the repository root in PowerShell.
-
-```powershell
+# Windows PowerShell
 go build -trimpath -o diffquay.exe .
+```
+
+From the repository root, start the [native dashboard](http://127.0.0.1:4310).
+
+```sh
 cd dashboard
 npm ci
 npm run build
 npm start
 ```
 
-On Linux or macOS build with `go build -o diffquay .`. Open [the inspector](http://127.0.0.1:4310). Choose **Try demo → Preview comparison** for a simulation. Demo mode sends no replay requests and saves no reports.
+Run `node demo.cjs` from the repository root in a separate terminal to start both demo APIs. **Traffic → Try demo → Preview comparison** also works without a server and does not save a replay.
 
-## Capture a real baseline
+## CLI reference
 
-In three new terminals at the repository root, run one command per terminal in order.
+Examples use `./diffquay`. In PowerShell use `.\diffquay.exe` and `curl.exe`. Inside Compose, use `docker compose exec dashboard /app/diffquay --help`. Pass `--db /data/diffquay.db` to share the dashboard database with CLI commands that accept `--db`.
 
-```powershell
-node demo.cjs
-.\diffquay.exe record --target http://127.0.0.1:3000
-curl.exe http://127.0.0.1:8787/api/users/42
+### Offline comparison
+
+No running API is needed. The included fixtures deliberately produce two findings and exit with code 1.
+
+```sh
+./diffquay before.json after.json
 ```
 
-Exit demo mode. Select the captured request, enter `http://localhost:4000` and choose **Run replay**. Expect a missing name and a numeric balance that became a string. The added full_name is informational. Stop the demo and recorder with Ctrl+C when finished.
-
-![Traffic inspector with simulated data](dashboard/preview.png)
-
-## Read a report
-
-- **Recorded** and **Replay** show type descriptions. Scalar values are discarded. Colors identify structural differences. New fields and array length changes are informational. Arrays are compared by index over their shared length.
-- **Filtered** replays matching rows in capture order. The batch stops on the first execution error or after the current request when stopped. Each successful comparison creates a separate report, even for HTTP errors.
-- **Reports** shows the latest 200 reports across sessions, newest first. The traffic inspector refreshes every two seconds and shows the latest 100 sessions and 200 requests per selected session. Filters apply to the list.
-- Reports and recordings stay in `diffquay.db` until you remove the file. Set DIFFQUAY_DB and DIFFQUAY_BIN to absolute paths before starting Next.js to override the database and Go executable. The dashboard needs write access for replay.
-
-## CLI
-
-```powershell
-.\diffquay.exe history
-.\diffquay.exe history --session 1
-.\diffquay.exe replay --session 1 --target http://localhost:4000
-.\diffquay.exe report diffquay.db 1 http://localhost:4000
-.\diffquay.exe before.json after.json
+```text
+$/balance type changed (number -> string)
+$/name removed
 ```
 
-Replace the IDs with your own. The report command takes a request ID and prints the saved report ID. CLI replay prints comparisons without saving and defaults to the newest nonempty session. Use --db PATH for a custom database or --file PATH for JSONL instead on record and replay. JSONL files are never overwritten or automatically imported. CLI comparison exits with 0 for no findings, 1 for differences or 2 for errors.
+### Record and replay
 
-## Local use and privacy
+With `node demo.cjs` running, start the recorder from the repository root.
 
-Keep the dashboard on loopback. There is no login. Use trusted local test services only. GET requests can have side effects. The dashboard accepts HTTP origins on localhost or 127.0.0.1 with explicit ports. Redirects are not followed. Query strings and credential headers are not forwarded. JSON bodies are sent as supplied. Responses must be empty or valid JSON within 2 MiB and 10 seconds. Paths, keys, targets and timings remain visible. Keep the database and JSONL files private.
+```sh
+./diffquay record --target http://127.0.0.1:3000
+```
 
-## Verification
+In another terminal at the same location, send traffic **through the recorder**, then replay against the second API.
 
-Run `go test ./...` and `go vet ./...` at the root. Run `npm ci` and `npm run build` in dashboard. GitHub Actions also checks Go dependency integrity, runs govulncheck, audits production npm dependencies and runs dashboard tests on pushes and pull requests. Version tags also produce a Windows x64 CLI artifact.
+```sh
+curl http://127.0.0.1:8787/api/users/42
+./diffquay history
+./diffquay replay --target http://127.0.0.1:4000
+```
+
+Each recording starts a new session. Replay uses a snapshot of the latest nonempty session. Press Ctrl+C in the recorder and demo terminals when finished.
+
+| Command or option | Purpose |
+| --- | --- |
+| `history --session 3` | List requests from session 3 |
+| `replay --session 3 --target http://localhost:4000` | Compare eligible GET requests in that session |
+| `report diffquay.db 12 http://localhost:4000` | Replay **request ID** 12, save a report and print its ID |
+| `record --listen 127.0.0.1:9090 --target http://localhost:3000` | Change the recording port |
+| `--db PATH` | Choose a SQLite file for record, history or replay |
+| `--file session.jsonl` | Use JSONL instead of SQLite for record or replay. Existing files are never overwritten. |
+
+For comparison commands, exit code **0** means no tracked differences, **1** means findings and **2** means an input or execution error. The `report` command prints a saved ID on success. Set `NO_COLOR=1` for plain terminal output.
+
+The traffic inspector refreshes every two seconds and shows the latest 100 sessions and 200 requests per session. Select **Run replay** for one request or **Filtered GET** for matching reads. **Reports** lists the 200 most recent saved comparisons. CLI session replay prints results without saving them.
+
+<details>
+<summary>View the traffic inspector</summary>
+
+![Recorded paths, response times and a masked response schema](dashboard/preview.png)
+
+</details>
+
+## Contract checks
+
+DiffQuay reads self-contained **Swagger 2.0** and **OpenAPI 3.0.x** files in JSON or YAML. Internal references are supported. External references and OpenAPI 3.1 are unsupported.
+
+```sh
+./diffquay spec contracts/openapi.yaml
+./diffquay spec testdata/baseline.yaml testdata/breaking.json
+```
+
+The first command validates the demo contract. The second compares two small fixtures, exits with code 1 and prints the following findings.
+
+```text
+BREAK GET /api/users/42 200 application/json.balance  type [number] -> [string]
+BREAK GET /api/users/42 200 application/json.name  field removed
+2 potential breaking changes
+```
+
+The checker flags removed operations, response codes, media types and properties, newly required inputs, type changes and weakened response guarantees. Review each finding. Composed schemas, authorization rules, enums, formats and numeric limits are not fully modeled.
+
+### Pull requests
+
+Place complete specifications under `contracts/` using `.yaml`, `.yml` or `.json`. The [compatibility workflow](.github/workflows/contracts.yml) validates files on push. On pull requests it compares the base commit with the proposed merge by path. Removing or renaming a contract fails the check. New contracts must validate. Read the Actions job summary for details.
+
+To block incompatible merges, make **OpenAPI compatibility** a required check in your repository rules.
+
+## Contract explorer
+
+Open **Contracts → Open contract**, select a file up to 2 MiB, search by method, path or summary and supply any path parameters. Choose a trusted local HTTP origin explicitly. DiffQuay never selects a target from the uploaded file.
+
+Live validation checks the status, content type, expected body presence and JSON schema. A missing schema or non-JSON response may leave the body unverified. Captured shapes alone cannot reproduce full schema validation.
+
+### Contract library
+
+**Save to library** stores the complete text in local SQLite after confirmation. Remove credentials and sensitive examples first. Otherwise the uploaded file stays in memory. **Library** lets you search, reopen, download and remove revisions. Identical text reuses an existing revision. Changing the text creates a new one, even if the version number stays the same. Removing a revision preserves test history.
+
+<details>
+<summary>View saved Swagger and OpenAPI revisions</summary>
+
+![Contract library with search and version-specific controls](dashboard/library.png)
+
+</details>
+
+### Writes and masking
+
+POST, PUT and PATCH require individual confirmation in the dashboard. The JSON editor displays the original input. **Masked preview** shows detected sensitive fields. The target receives the original body. The demo APIs return static responses without changing stored data.
+
+For native recording, explicitly enable write forwarding. Every eligible write received by this recorder is forwarded without a second prompt.
+
+```powershell
+.\diffquay.exe record --allow-writes --target http://localhost:3000
+```
+
+From another PowerShell terminal, send a test request. Replace 12 with its actual request ID before replaying.
+
+```powershell
+Invoke-RestMethod http://127.0.0.1:8787/api/users/42 -Method Patch -ContentType application/json -Body '{"name":"Test"}'
+'{"name":"Replay"}' | .\diffquay.exe report diffquay.db 12 http://localhost:4000 --write PATCH
+```
+
+The explorer checks a declared JSON request schema before sending. Replay requires fresh JSON and the recorded method. It does not revalidate the request against a contract. Masked paths cannot be replayed. Check a timed-out write’s effect before retrying.
+
+### History and reports
+
+**Validate all** runs eligible GET operations sequentially. Search to narrow the scope. **Stop after current** preserves finished results. Both completed batches and single checks save automatically. Closing the browser during a batch can lose unfinished work.
+
+| Metric | Calculation |
+| --- | --- |
+| Compatibility | Matches divided by matches plus mismatches. A dash means no conclusive checks. |
+| Coverage | Conclusive checks divided by all operations in scope. |
+
+Skipped writes, missing parameters, network errors, unverifiable bodies and cancellations reduce coverage. Undocumented status codes count as mismatches.
+
+![Compatibility and coverage over seven example runs](dashboard/trends.png)
+
+**Contracts → Test history** groups results by exact contract text, target, mode and operation list. Parameter values can vary. Select a chart point to inspect a run. Each page holds 30 runs. Gaps show stopped runs or missing scores. Changes are measured in percentage points.
+
+Choose **HTML** or **PDF** to export a selected run with up to 30 runs of trend context. HTML works offline. Docker includes Chromium for A4 PDF output. Native PDF generation uses Edge on Windows or Chrome elsewhere unless overridden.
+
+## Configuration
+
+| Variable | Scope | Default |
+| --- | --- | --- |
+| `DIFFQUAY_PORT` | Compose host port | `4311` |
+| `DIFFQUAY_DB` | Dashboard database | Repository-root `diffquay.db` or `/data/diffquay.db` in Docker |
+| `DIFFQUAY_BIN` | Dashboard CLI path | Repository-root executable or `/app/diffquay` |
+| `DIFFQUAY_BROWSER` | PDF renderer | Platform browser or `/usr/bin/chromium` in Docker |
+
+Use absolute paths for overrides. Restart the dashboard after changing them.
+
+## Privacy and limits
+
+- Use trusted local services and synthetic data. The app has no login. Keep it on loopback. Even GET requests can have side effects.
+- Dashboard targets use HTTP on `localhost` or `127.0.0.1` with explicit ports. Requests omit credentials and query strings. Redirects are not followed. JSON bodies are limited to 2 MiB and target requests time out after 10 seconds.
+- Recordings replace scalar values with type placeholders. Sensitive subtrees may collapse. Heuristics can miss secrets in paths, keys, metadata and diagnostics. Review files before sharing.
+- Structural comparison ignores scalar value changes, added fields and array length differences. Array elements are compared by index over the shared length. Timings are individual observations.
+- Native and Docker databases are independent. Saved specifications are unencrypted. Removing a library entry does not erase backups. See the [security and quality review](REVIEW.md).
+
+## Troubleshooting
+
+| Symptom | Check |
+| --- | --- |
+| No traffic appears | Send requests to port 8787 and confirm both tools use the same database. |
+| Docker cannot reach a host API | Use the native dashboard or share the Compose network namespace with the test service. |
+| A write is skipped | Choose one request, provide fresh JSON and confirm. Bulk mode runs GET only. |
+| PDF export fails | Check the browser executable or export HTML. |
+| A comparison exits with 1 | Inspect the findings. The bundled breaking fixtures trigger this by design. |
+
+## Development
+
+The [Go CLI](main.go) handles HTTP capture, replay and schema validation. The [Next.js dashboard](dashboard/app) reads SQLite history and invokes the local Go executable for checks. [Demo contracts](contracts/) and [fixtures](testdata/) exercise both paths.
+
+Run from the repository root with Go and Node.js installed.
+
+```sh
+go mod verify
+go test ./...
+go vet ./...
+cd dashboard
+npm ci
+node --test batch.test.mjs store.test.mjs export.test.mjs privacy.test.mjs library.test.mjs
+npm run build
+```
+
+[GitHub Actions](.github/workflows/verify.yml) also runs dependency scans. Version tags trigger a Windows x64 CLI artifact. See the [brand kit](brand/) for logos and repository artwork.
