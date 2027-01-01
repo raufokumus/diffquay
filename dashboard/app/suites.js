@@ -1,3 +1,5 @@
+import Charts from "./suite-charts";
+import { slow, outcome, validLimit } from "./suite-metrics.mjs";
 import { useState, useEffect } from "react";
 import { Plus, Play, Trash2, RefreshCw } from "lucide-react";
 import Rules from "./replay-rules";
@@ -222,6 +224,7 @@ function Builder({ records, reload }) {
 }
 
 function Suite({ suite: s, reload }) {
+  const [threshold, setThreshold] = useState(null);
   const [runs, set] = useState(null),
     [busy, lock] = useState(false),
     [error, fail] = useState(""),
@@ -251,6 +254,8 @@ function Suite({ suite: s, reload }) {
       clearTimeout(timer);
     };
   }, [version, s.id]);
+  const limitText = threshold ?? String(runs?.[0]?.results[0]?.limit ?? "");
+  const limit = limitText === "" ? null : Number(limitText);
   async function act(action) {
     if (
       action === "delete" &&
@@ -262,8 +267,9 @@ function Suite({ suite: s, reload }) {
     lock(true);
     fail("");
     try {
-      await request(action, { id: s.id, target: s.target });
+      await request(action, { id: s.id, target: s.target, limit });
       if (action === "delete") return reload(null);
+      setThreshold(null);
       pick(0);
       compare(1);
       refresh((v) => v + 1);
@@ -274,7 +280,8 @@ function Suite({ suite: s, reload }) {
   }
   const run = runs?.[index],
     prior = runs?.[base];
-  const count = (state) => run.results.filter((r) => r.state === state).length;
+  const count = (state) =>
+    run.results.filter((r) => outcome(r) === state).length;
   const options = runs?.map((r, i) => (
     <option key={r.id} value={i}>
       #{r.id} · {r.created} UTC
@@ -292,9 +299,22 @@ function Suite({ suite: s, reload }) {
         >
           <Trash2 />
         </button>
+        <label className="limitField">
+          Next run limit (ms){" "}
+          <input
+            type="number"
+            min="1"
+            max="60000"
+            step="1"
+            placeholder="Off"
+            disabled={busy || !runs}
+            value={limitText}
+            onChange={(e) => setThreshold(e.target.value)}
+          />
+        </label>
         <button
           className="primary"
-          disabled={busy || !runs}
+          disabled={busy || !runs || !validLimit(limit)}
           onClick={() => act("run")}
         >
           <Play />
@@ -307,6 +327,9 @@ function Suite({ suite: s, reload }) {
         {s.rules.ignore.length > 0 && "· Excluded " + s.rules.ignore.join(", ")}
       </p>
       {error && <p role="alert">{error}</p>}
+      {!validLimit(limit) && (
+        <p role="alert">Use 1–60000 whole milliseconds or leave blank.</p>
+      )}
       {busy && <p role="status">Replaying sequentially against {s.target}…</p>}
       {!runs && !error && <p>Loading history…</p>}
       {run ? (
@@ -339,8 +362,10 @@ function Suite({ suite: s, reload }) {
               </select>
             </label>
           </section>
+          <Charts runs={runs} index={index} prior={prior} />
           <section className="suiteBar">
             <b>{count("Passed")} passed</b>
+            <span className="warn">{count("Slow")} slow</span>
             <span className="warn">{count("Changed")} changed</span>
             <span>
               {count("Error")} {count("Error") === 1 ? "error" : "errors"}
@@ -362,17 +387,25 @@ function Suite({ suite: s, reload }) {
           old = prior?.results.find((r) => r.id === m.id);
         const trend = !old
           ? "—"
-          : old.state === result.state
-            ? old.changed === result.changed
-              ? "Same status"
-              : "Count changed"
+          : outcome(old) === outcome(result)
+            ? slow(old) !== slow(result)
+              ? slow(result)
+                ? "Now over limit"
+                : "Within limit"
+              : old.changed === result.changed
+                ? "Same status"
+                : "Count changed"
             : result.state === "Error"
               ? "Replay error"
               : old.state === "Error"
                 ? "Replay restored"
-                : result.state === "Passed"
+                : outcome(result) === "Passed"
                   ? "Recovered"
-                  : "Regression";
+                  : outcome(old) === "Passed"
+                    ? outcome(result) === "Slow"
+                      ? "Now over limit"
+                      : "Regression"
+                    : "Failure changed";
         return (
           <div key={m.id} className="suiteGrid">
             <div>
@@ -426,8 +459,8 @@ function Result({ row }) {
   if (!row) return <span>—</span>;
   return (
     <div>
-      <span className={row.state === "Passed" ? "suiteGood" : "warn"}>
-        {row.state}
+      <span className={outcome(row) === "Passed" ? "suiteGood" : "warn"}>
+        {outcome(row)}
         {row.changed > 0 && " · " + row.changed}
       </span>
       {row.status && (
@@ -435,6 +468,7 @@ function Result({ row }) {
           {row.status} · {row.ms} ms
         </p>
       )}
+      {slow(row) && <p className="warn">Over {row.limit} ms</p>}
       {row.changed > 0 && (
         <details onToggle={show}>
           <summary>Findings</summary>

@@ -121,6 +121,16 @@ Available on the v0.6 development branch (`main`). Rebuild the dashboard and CLI
 
 Deleting a suite removes its run history and keeps the original recordings and individual replay reports. The 30-run window limits the view only.
 
+### Performance and reports
+
+Set **Next run limit (ms)** to a whole number from 1 to 60000 or leave it blank to disable the check. The limit applies to each response individually. It is saved with the run and suggested again next time. It does not change the replay timeout. Earlier runs keep their original limits.
+
+The pass rate includes every request. A pass requires a match within the limit, including equality. A changed response that also exceeds the limit appears under **Changed** with a timing warning and counts as one failure. Replay errors lower the pass rate but contribute no timing sample.
+
+Charts show pass rate, mean response time and nearest-rank P95 through the selected run. With fewer than 20 samples, P95 is the slowest measured response. Choose **Compare with** to see differences in milliseconds and percentage points.
+
+Select **HTML** or **PDF** to download the selected run, trends and baseline comparison. Reports include suite names, target addresses and recorded paths. Review these before sharing. PDF uses the same local browser as Contract Explorer.
+
 ## CLI reference
 
 Examples use `./diffquay`. In PowerShell use `.\diffquay.exe` and `curl.exe`. Inside Compose, use `docker compose exec dashboard /app/diffquay --help`. Pass `--db /data/diffquay.db` to share the dashboard database with CLI commands that accept `--db`.

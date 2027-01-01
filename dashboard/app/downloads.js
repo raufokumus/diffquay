@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Download } from "lucide-react";
-export default function Downloads({ id }) {
+export default function Downloads({ id, suite = false, baseline }) {
   const [working, set] = useState(""),
     [error, fail] = useState("");
   async function download(format) {
@@ -10,7 +10,7 @@ export default function Downloads({ id }) {
       const res = await fetch("/api/export", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id, format }),
+        body: JSON.stringify({ id, format, suite, baseline }),
       });
       if (!res.ok)
         throw Error(
@@ -21,7 +21,8 @@ export default function Downloads({ id }) {
       const url = URL.createObjectURL(await res.blob());
       const a = document.createElement("a");
       a.href = url;
-      a.download = "diffquay-run-" + id + "." + format;
+      a.download =
+        (suite ? "diffquay-suite-" : "diffquay-run-") + id + "." + format;
       document.body.append(a);
       a.click();
       a.remove();

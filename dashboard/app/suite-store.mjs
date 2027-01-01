@@ -1,3 +1,4 @@
+import { validLimit } from "./suite-metrics.mjs";
 import { localOrigin } from "./guard.mjs";
 import { ruleError } from "./rules.mjs";
 
@@ -104,6 +105,11 @@ export async function suites(db, input, replay) {
   }
   if (action !== "run" || target !== suite.target || !localOrigin(target))
     return bad("Confirm the saved local target.");
+  const { limit = null } = input;
+  if (!validLimit(limit))
+    return bad(
+      "Use a whole number from 1 to 60000 ms or leave the limit blank.",
+    );
   const policy = JSON.parse(suite.rules);
   if (ruleError(policy)) return bad("Invalid saved rules.");
   running.add(id);
@@ -131,11 +137,12 @@ export async function suites(db, input, replay) {
         results.push({
           id: member.id,
           report,
+          limit,
           ...row,
           state: row.changed ? "Changed" : "Passed",
         });
       } catch {
-        results.push({ id: member.id, state: "Error" });
+        results.push({ id: member.id, state: "Error", limit });
       }
     }
     db.prepare("INSERT INTO regression_runs(suite,results) VALUES(?,?)").run(

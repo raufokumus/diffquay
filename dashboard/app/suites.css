@@ -113,3 +113,48 @@
   font-size: 12px;
   margin-top: 6px;
 }
+.limitField {
+  font-size: 13px;
+  color: var(--muted);
+}
+.limitField input {
+  width: 100px;
+  color: var(--ink);
+  margin-left: 5px;
+}
+.suiteCharts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 20px 0 12px;
+}
+.suiteCharts > div {
+  padding: 14px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--violet);
+}
+.suiteCharts > div:first-child {
+  color: var(--mint);
+}
+.suiteCharts strong {
+  font-size: 24px;
+  margin: 8px 0;
+  font-variant-numeric: tabular-nums;
+}
+.suiteCharts svg {
+  width: 100%;
+  height: auto;
+}
+.suiteCharts span {
+  font-size: 12px;
+}
+@media (max-width: 700px) {
+  .suiteCharts {
+    grid-template-columns: 1fr;
+  }
+  .suiteCharts svg {
+    max-height: 85px;
+  }
+}

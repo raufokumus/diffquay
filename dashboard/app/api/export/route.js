@@ -1,3 +1,4 @@
+import { suiteReport } from "../../suite-report.mjs";
 import { guard } from "../../guard.mjs";
 import { DatabaseSync } from "node:sqlite";
 import { resolve } from "node:path";
@@ -33,8 +34,20 @@ async function pdf(html) {
 export async function POST(req) {
   const blocked = guard(req, 4096);
   if (blocked) return blocked;
-  const { id, format } = (await req.json().catch(() => null)) || {};
-  if (!Number.isSafeInteger(id) || id < 1 || !["pdf", "html"].includes(format))
+  const {
+    id,
+    format,
+    suite = false,
+    baseline,
+  } = (await req.json().catch(() => null)) || {};
+  if (
+    typeof suite !== "boolean" ||
+    (baseline !== undefined &&
+      (!Number.isSafeInteger(baseline) || baseline < 1 || baseline >= id)) ||
+    !Number.isSafeInteger(id) ||
+    id < 1 ||
+    !["pdf", "html"].includes(format)
+  )
     return new Response(null, { status: 400 });
   const path = resolve(process.env.DIFFQUAY_DB || "../diffquay.db");
   if (!existsSync(path)) return new Response(null, { status: 404 });
@@ -42,15 +55,22 @@ export async function POST(req) {
   try {
     db = new DatabaseSync(path, { readOnly: true });
     db.exec("PRAGMA busy_timeout=2000; BEGIN");
-    const run = db.prepare("SELECT * FROM validation_runs WHERE id=?").get(id);
-    if (!run) return new Response(null, { status: 404 });
-    const points = db
-      .prepare(
-        "SELECT id,score,coverage,stopped FROM validation_runs WHERE series=? AND id<=? ORDER BY id DESC LIMIT 30",
-      )
-      .all(run.series, id)
-      .reverse();
-    html = render(run, points);
+    if (suite) {
+      html = suiteReport(db, id, baseline);
+      if (!html) return new Response(null, { status: 404 });
+    } else {
+      const run = db
+        .prepare("SELECT * FROM validation_runs WHERE id=?")
+        .get(id);
+      if (!run) return new Response(null, { status: 404 });
+      const points = db
+        .prepare(
+          "SELECT id,score,coverage,stopped FROM validation_runs WHERE series=? AND id<=? ORDER BY id DESC LIMIT 30",
+        )
+        .all(run.series, id)
+        .reverse();
+      html = render(run, points);
+    }
   } catch {
     return new Response(null, { status: 503 });
   } finally {
@@ -63,7 +83,13 @@ export async function POST(req) {
         "Content-Type":
           format === "pdf" ? "application/pdf" : "text/html; charset=utf-8",
         "Content-Disposition":
-          'attachment; filename="diffquay-run-' + id + "." + format + '"',
+          'attachment; filename="diffquay-' +
+          (suite ? "suite" : "run") +
+          "-" +
+          id +
+          "." +
+          format +
+          '"',
         "Cache-Control": "no-store",
         "X-Content-Type-Options": "nosniff",
       },

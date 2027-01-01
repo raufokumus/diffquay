@@ -51,7 +51,12 @@ test("Immutable GET suites isolate errors and preserve prior runs", async (t) =>
       .run(request, changed, JSON.stringify({ after: { status: 200, ms: 12 } }))
       .lastInsertRowid;
   };
-  const first = call("run", { id, target }, replay);
+  assert.equal(
+    (await call("run", { id, target, limit: -1 }, replay)).status,
+    400,
+  );
+  assert.equal(seen.length, 0);
+  const first = call("run", { id, target, limit: 10 }, replay);
   assert.equal((await call("run", { id, target }, replay)).status, 409);
   await first;
   assert.deepEqual(seen, [
@@ -69,6 +74,11 @@ test("Immutable GET suites isolate errors and preserve prior runs", async (t) =>
     ],
   );
   assert.equal(runs[0].results[1].ms, 12);
+  assert.equal(runs[0].results[1].limit, null);
+  assert.deepEqual(
+    runs[1].results.map((r) => r.limit),
+    [10, 10],
+  );
   await call("delete", { id });
   assert.equal(db.prepare("SELECT count(*) n FROM regression_runs").get().n, 0);
   assert.equal(db.prepare("SELECT count(*) n FROM reports").get().n, 2);
