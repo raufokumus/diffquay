@@ -6,6 +6,7 @@
 2. **Planned** — Add per-file thresholds and JUnit test cases so a failing endpoint is visible in the CI test summary.
 3. **Available on main** — Group saved GET recordings in [Suites](README.md#regression-suites), review the target and replay sequentially.
 4. **Available on main** — Save results in SQLite and compare any two of the latest 30 runs.
+5. **Available on main** — [Schedule suites](README.md#schedule-a-suite), deliver webhook summaries and run saved groups in CI with JUnit output.
 
 ### Try a batch from a source build
 

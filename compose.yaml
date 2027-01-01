@@ -3,6 +3,8 @@ services:
   dashboard:
     build: .
     image: diffquay-local:0.6-dev
+    environment:
+      - DIFFQUAY_WEBHOOK_URL
     init: true
     ports:
       - "127.0.0.1:${DIFFQUAY_PORT:-4311}:4310"
@@ -13,6 +15,20 @@ services:
       interval: 10s
       timeout: 5s
       retries: 6
+  scheduler:
+    image: diffquay-local:0.6-dev
+    pull_policy: never
+    init: true
+    restart: unless-stopped
+    network_mode: service:dashboard
+    environment:
+      - DIFFQUAY_WEBHOOK_URL
+    volumes:
+      - history:/data
+    depends_on:
+      dashboard:
+        condition: service_healthy
+    command: ["node","app/suite-runner.mjs","worker"]
   demo:
     image: diffquay-local:0.6-dev
     pull_policy: never

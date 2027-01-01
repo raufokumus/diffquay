@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Schedule GET suites in a background worker, send opt-in summary webhooks and run saved suites in CI with JSON and JUnit output.
+
 - Track pass rate, mean and P95 latency, set per-run response time limits and export suite comparisons to standalone HTML or PDF.
 
 - Group recorded GET requests in Dashboard suites and compare saved replay outcomes, HTTP status, latency and findings across runs.

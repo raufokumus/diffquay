@@ -8,6 +8,9 @@ import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
 import { importProfile, portableProfile } from "../dashboard/app/rules.mjs";
 import { profiles } from "../dashboard/app/profiles.mjs";
+import { suites } from "../dashboard/app/suite-store.mjs";
+import { promisify } from "node:util";
+import { execFile } from "node:child_process";
 
 const bin = resolve(process.argv[2]);
 const fixture = (name) => readFileSync("testdata/ci/" + name + ".json", "utf8");
@@ -126,4 +129,43 @@ test("portable rules agree across offline diff, legacy SQLite replay and saved r
   await cli(replay, 2);
   assert.equal(hits, 3);
   assert.equal(db.prepare("SELECT count(*) AS n FROM reports").get().n, 2);
+
+  const { id: suite } = await suites(db, {
+    action: "create",
+    name: "Orders",
+    target,
+    ids: [1],
+    rules: profile.rules,
+  });
+  const env = {
+    ...process.env,
+    DIFFQUAY_DB: dbPath,
+    DIFFQUAY_BIN: bin,
+    DIFFQUAY_WEBHOOK_URL: "",
+  };
+  const args = [
+    resolve("dashboard/app/suite-runner.mjs"),
+    "run",
+    "--target",
+    target,
+    "--suite",
+    String(suite),
+  ];
+  const invoke = (extra = []) =>
+    promisify(execFile)(process.execPath, [...args, ...extra], {
+      env,
+      timeout: 25000,
+    });
+  const xml = join(dir, "results.xml");
+  await assert.rejects(
+    invoke(["--junit", xml]),
+    (e) => e.code === 1 && JSON.parse(e.stdout).status === "failed",
+  );
+  assert.match(readFileSync(xml, "utf8"), /failures="1"/);
+  response = fixture("candidate");
+  const pass = JSON.parse((await invoke()).stdout);
+  assert.equal(pass.source, "ci");
+  assert.equal(pass.status, "passed");
+  await assert.rejects(invoke(["--limit", "-2"]), (e) => e.code === 2);
+  assert.equal(hits, 5);
 });

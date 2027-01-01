@@ -121,6 +121,40 @@ Available on the v0.6 development branch (`main`). Rebuild the dashboard and CLI
 
 Deleting a suite removes its run history and keeps the original recordings and individual replay reports. The 30-run window limits the view only.
 
+### Schedule a suite
+
+Open **Suites → Automation**, set an interval of 1–10080 minutes and optionally a response time limit. Select **Save automation**. The first run is due after one interval. Set the interval to 0 to disable scheduling. Saving restarts the countdown. Each run sends real GET requests to the stored target even with the browser closed.
+
+Compose starts the scheduler with the dashboard. For native installs, run the following from `dashboard/` with Node 24 and the same `DIFFQUAY_DB` and `DIFFQUAY_BIN` settings as the dashboard.
+
+```sh
+node app/suite-runner.mjs worker
+```
+
+The worker checks every 15 seconds between batches and executes due suites sequentially. A missed interval triggers one catch-up run on restart. Concurrent starts of the same suite are rejected. After a process crash the SQLite lease expires in ten minutes. Disable schedules before restoring a database connected to a live test service.
+
+### Webhook notifications
+
+Set `DIFFQUAY_WEBHOOK_URL` in the environment of the dashboard, scheduler and any CI runner that should deliver events. Recreate Compose services after changing it. Use an HTTPS endpoint that accepts JSON or a test receiver on `http://127.0.0.1:PORT` in the runner's network namespace. Keep tokens in an environment secret. The dashboard shows only whether an endpoint is configured.
+
+In **Automation**, choose **Failures and errors** or **Every run**. Notifications are off by default. A single POST sends a `suite.completed` event with numeric suite and run IDs, source, status, counts, pass rate, limit and timing summaries. No request paths, bodies, suite names or target addresses are included. Receivers must return a 2xx response within five seconds. Redirects and automatic retries are disabled. A failed delivery is shown separately from test status.
+
+### Run a saved suite in CI
+
+Use a trusted runner with the saved SQLite suite, its recordings, a built CLI and the test API on loopback. A clean checkout alone contains no saved suites. Do not expose a private database or webhook secret to untrusted PR code. Copy the suite ID and exact target from **Automation**. From `dashboard/` run
+
+```sh
+node app/suite-runner.mjs run --suite 1 --target http://127.0.0.1:4000 --limit 500 --junit results.xml
+```
+
+For a Compose database, run from the repository root with the dashboard already up.
+
+```sh
+docker compose exec -T dashboard node app/suite-runner.mjs run --suite 1 --target http://127.0.0.1:4000 --limit 500
+```
+
+The runner confirms the stored target, applies the suite rules and saves history without needing the web UI. Omit `--limit` to disable latency checks for this invocation. Finished runs print a JSON summary. Optional JUnit output requires a new file. Exit codes are 0 for a pass, 1 for a mismatch or slow response and 2 for replay, configuration or output errors. The repository's [verification workflow](.github/workflows/verify.yml) exercises the runner with temporary synthetic data.
+
 ### Performance and reports
 
 Set **Next run limit (ms)** to a whole number from 1 to 60000 or leave it blank to disable the check. The limit applies to each response individually. It is saved with the run and suggested again next time. It does not change the replay timeout. Earlier runs keep their original limits.

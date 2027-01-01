@@ -1,6 +1,7 @@
+import Automation from "./suite-automation";
 import Charts from "./suite-charts";
 import { slow, outcome, validLimit } from "./suite-metrics.mjs";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Plus, Play, Trash2, RefreshCw } from "lucide-react";
 import Rules from "./replay-rules";
 import { defaults } from "./rules.mjs";
@@ -224,6 +225,8 @@ function Builder({ records, reload }) {
 }
 
 function Suite({ suite: s, reload }) {
+  const latest = useRef(null);
+  const [settings, configure] = useState(null);
   const [threshold, setThreshold] = useState(null);
   const [runs, set] = useState(null),
     [busy, lock] = useState(false),
@@ -238,9 +241,15 @@ function Suite({ suite: s, reload }) {
       try {
         const d = await request("history", { id: s.id });
         if (!active) return;
+        configure(d);
+        if (latest.current && latest.current !== d.runs[0]?.id) {
+          pick(0);
+          compare(1);
+        }
+        latest.current = d.runs[0]?.id;
         set(d.runs);
         lock(d.running);
-        if (d.running) timer = setTimeout(load, 2000);
+        timer = setTimeout(load, d.running ? 2000 : 15000);
       } catch (e) {
         if (active) {
           fail(e.message);
@@ -254,6 +263,15 @@ function Suite({ suite: s, reload }) {
       clearTimeout(timer);
     };
   }, [version, s.id]);
+  async function saveAutomation(config) {
+    const updated = await request("configure", {
+      id: s.id,
+      target: s.target,
+      ...config,
+    });
+    configure(updated.automation);
+    refresh((v) => v + 1);
+  }
   const limitText = threshold ?? String(runs?.[0]?.results[0]?.limit ?? "");
   const limit = limitText === "" ? null : Number(limitText);
   async function act(action) {
@@ -327,6 +345,14 @@ function Suite({ suite: s, reload }) {
         {s.rules.ignore.length > 0 && "· Excluded " + s.rules.ignore.join(", ")}
       </p>
       {error && <p role="alert">{error}</p>}
+      {settings && (
+        <Automation
+          suite={s}
+          settings={settings}
+          busy={busy}
+          save={saveAutomation}
+        />
+      )}
       {!validLimit(limit) && (
         <p role="alert">Use 1–60000 whole milliseconds or leave blank.</p>
       )}
@@ -362,6 +388,12 @@ function Suite({ suite: s, reload }) {
               </select>
             </label>
           </section>
+          <p>
+            Source · {run.source} · Webhook{" "}
+            <span className={run.delivery === "failed" ? "warn" : ""}>
+              {run.delivery}
+            </span>
+          </p>
           <Charts runs={runs} index={index} prior={prior} />
           <section className="suiteBar">
             <b>{count("Passed")} passed</b>

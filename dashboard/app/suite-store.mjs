@@ -2,7 +2,7 @@ import { validLimit } from "./suite-metrics.mjs";
 import { localOrigin } from "./guard.mjs";
 import { ruleError } from "./rules.mjs";
 
-const running = new Set();
+import { automation, initAutomation, claim, complete } from "./automation.mjs";
 const bad = (error, status = 400) => ({ error, status });
 const valid = (id) => Number.isSafeInteger(id) && id > 0;
 const columns =
@@ -10,7 +10,8 @@ const columns =
 const eligible =
   "coalesce(json_extract(payload,'$.method'),'GET')='GET' AND NOT coalesce(json_extract(payload,'$.redacted'),0) AND instr(json_extract(payload,'$.uri'),'[redacted]')=0";
 
-export async function suites(db, input, replay) {
+export async function suites(db, input, replay, source = "manual") {
+  initAutomation(db);
   db.exec(`PRAGMA busy_timeout=2000;
  CREATE TABLE IF NOT EXISTS regression_suites(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT UNIQUE COLLATE NOCASE,target TEXT,members TEXT,rules TEXT);
  CREATE TABLE IF NOT EXISTS regression_runs(id INTEGER PRIMARY KEY AUTOINCREMENT,suite INTEGER,created TEXT DEFAULT CURRENT_TIMESTAMP,results TEXT);
@@ -84,35 +85,30 @@ export async function suites(db, input, replay) {
     return {
       runs: db
         .prepare(
-          "SELECT id,created,results FROM regression_runs WHERE suite=? ORDER BY id DESC LIMIT 30",
+          "SELECT r.id,r.created,r.results,coalesce(e.source,'manual') source,coalesce(e.delivery,'off') delivery FROM regression_runs r LEFT JOIN suite_events e ON e.run=r.id WHERE r.suite=? ORDER BY r.id DESC LIMIT 30",
         )
         .all(id)
         .map((r) => ({ ...r, results: JSON.parse(r.results) })),
-      running: running.has(id),
+      ...automation(db, id),
     };
-  if (running.has(id)) return bad("Suite already running.", 409);
-  if (action === "delete") {
-    db.exec("BEGIN IMMEDIATE");
-    try {
-      db.prepare("DELETE FROM regression_runs WHERE suite=?").run(id);
-      db.prepare("DELETE FROM regression_suites WHERE id=?").run(id);
-      db.exec("COMMIT");
-    } catch (e) {
-      db.exec("ROLLBACK");
-      throw e;
-    }
-    return {};
-  }
-  if (action !== "run" || target !== suite.target || !localOrigin(target))
+  if (action === "delete") return claim(db, input, source);
+  if (
+    !["run", "configure"].includes(action) ||
+    !localOrigin(target) ||
+    target !== suite.target
+  )
     return bad("Confirm the saved local target.");
-  const { limit = null } = input;
-  if (!validLimit(limit))
+  if (action === "configure") return claim(db, input, source);
+  const requested = input.limit ?? null;
+  if (!validLimit(requested))
     return bad(
       "Use a whole number from 1 to 60000 ms or leave the limit blank.",
     );
   const policy = JSON.parse(suite.rules);
   if (ruleError(policy)) return bad("Invalid saved rules.");
-  running.add(id);
+  const job = claim(db, input, source);
+  if (!job.owner) return job;
+  const { limit } = job;
   try {
     const results = [];
     for (const member of JSON.parse(suite.members)) {
@@ -145,12 +141,10 @@ export async function suites(db, input, replay) {
         results.push({ id: member.id, state: "Error", limit });
       }
     }
-    db.prepare("INSERT INTO regression_runs(suite,results) VALUES(?,?)").run(
-      id,
-      JSON.stringify(results),
-    );
-    return { results };
+    return await complete(db, id, results, source, job.notify);
   } finally {
-    running.delete(id);
+    db.prepare(
+      "UPDATE suite_jobs SET owner=NULL,expires=NULL WHERE suite=? AND owner=?",
+    ).run(id, job.owner);
   }
 }

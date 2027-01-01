@@ -27,6 +27,7 @@ WORKDIR /app/dashboard
 COPY --from=deps /app/dashboard/node_modules ./node_modules
 COPY --from=build --chown=node:node /app/dashboard/.next ./.next
 COPY dashboard/package.json dashboard/next.config.mjs ./
+COPY dashboard/app/*.mjs ./app/
 USER node
 EXPOSE 4310
 CMD ["node","node_modules/next/dist/bin/next","start","-H","0.0.0.0","-p","4310"]

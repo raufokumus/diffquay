@@ -158,3 +158,20 @@
     max-height: 85px;
   }
 }
+.automation {
+  border-block: 1px solid var(--line);
+  padding: 14px 0;
+  margin: 18px 0;
+}
+.automation summary {
+  color: var(--violet);
+  cursor: pointer;
+  font-size: 13px;
+}
+.automation code {
+  display: block;
+  background: var(--bg);
+  padding: 12px;
+  font-size: 12px;
+  border-radius: 6px;
+}
