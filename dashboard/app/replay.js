@@ -1,3 +1,5 @@
+import BodyEditor, { confirmWrite } from "./body-editor";
+import { preview } from "./privacy.mjs";
 import { useState, useRef } from "react";
 import { Play, History, X } from "lucide-react";
 
@@ -52,7 +54,9 @@ function Compare({ report: r }) {
   return (
     <div className="comparison">
       <section>
-        <strong>GET {r.before.uri}</strong>
+        <strong>
+          {r.before.method || "GET"} {r.before.uri}
+        </strong>
         <div className="grow" />
         <span>{r.target}</span>
       </section>
@@ -116,8 +120,18 @@ export default function Replay({ selected, visible, sample }) {
       setBusy("");
     }
   }
+  const [draft, setDraft] = useState({});
+  const raw = draft.id === selected?.id ? draft.raw || "" : "";
+  const write =
+    scope === "one" && selected?.method && selected.method !== "GET";
+  const reads = visible.filter(
+    (x) => (!x.method || x.method === "GET") && !x.redacted,
+  );
   async function run() {
-    const jobs = scope === "one" ? [selected] : [...visible].reverse();
+    if (write && !confirmWrite(selected.method, target, selected.uri, raw))
+      return;
+    if (write) setDraft({});
+    const jobs = scope === "one" ? [selected] : [...reads].reverse();
     stop.current = false;
     fail("");
     if (sample) {
@@ -148,7 +162,13 @@ export default function Replay({ selected, visible, sample }) {
         const res = await fetch("/api/reports", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ id: r.id, target }),
+          body: JSON.stringify({
+            id: r.id,
+            target,
+            method: r.method || "GET",
+            confirm: !!write,
+            body: write ? raw : undefined,
+          }),
         });
         const d = await res.json();
         if (!res.ok) throw Error(d.error || "Replay unavailable");
@@ -167,6 +187,13 @@ export default function Replay({ selected, visible, sample }) {
   }
   return (
     <div className="replay">
+      {write && !selected.redacted && (
+        <BodyEditor
+          raw={raw}
+          disabled={!!busy}
+          change={(v) => setDraft({ id: selected.id, raw: v })}
+        />
+      )}
       <section>
         {!sample && (
           <>
@@ -183,13 +210,19 @@ export default function Replay({ selected, visible, sample }) {
               onChange={(e) => setScope(e.target.value)}
             >
               <option value="one">Selected #{selected?.id || "—"}</option>
-              <option value="all">Filtered ({visible.length})</option>
+              <option value="all">Filtered GET ({reads.length})</option>
             </select>
           </>
         )}
         <button
           className="primary"
-          disabled={!!busy || !selected || (scope === "all" && !visible.length)}
+          disabled={
+            !!busy ||
+            !selected ||
+            (scope === "one" && selected.redacted) ||
+            (write && !preview(raw)) ||
+            (scope === "all" && !reads.length)
+          }
           onClick={run}
         >
           <Play />
@@ -215,8 +248,13 @@ export default function Replay({ selected, visible, sample }) {
       </section>
       {!sample && (
         <p>
-          Local GET requests only. Use a trusted test service.{" "}
-          {scope === "one" && selected && "GET " + selected.uri}
+          {selected?.redacted
+            ? "Masked paths cannot be replayed."
+            : "Bulk replay sends GET only."}{" "}
+          Use a trusted test service.{" "}
+          {scope === "one" &&
+            selected &&
+            (selected.method || "GET") + " " + selected.uri}
         </p>
       )}
       {error && <p role="alert">{error}</p>}

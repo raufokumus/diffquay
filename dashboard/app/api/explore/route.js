@@ -15,6 +15,15 @@ export async function POST(req) {
     return send({ error: "Upload a file under 2 MiB." }, 413);
   const q = await req.json().catch(() => null);
   if (!q) return send({}, 400);
+  if (
+    q.method &&
+    q.method !== "GET" &&
+    (!["POST", "PUT", "PATCH"].includes(q.method) ||
+      q.confirm !== true ||
+      typeof q.body !== "string" ||
+      Buffer.byteLength(q.body) > 2097152)
+  )
+    return send({ error: "Confirm a JSON write up to 2 MiB." }, 400);
   if (q.demo)
     q.spec = await readFile(resolve("../contracts/openapi.yaml"), "utf8");
   if (typeof q.spec !== "string" || Buffer.byteLength(q.spec) > 2097152)
@@ -43,7 +52,7 @@ export async function POST(req) {
                   err.code === "ENOENT"
                     ? "Build the DiffQuay executable first."
                     : q.path
-                      ? "Check the local API, path parameters and 2 MiB response limit."
+                      ? "Check the local API, path values, JSON schema and 2 MiB limit. A write may have reached the target."
                       : "Expected self-contained OpenAPI 3.0.x or Swagger 2.0 JSON or YAML.",
               },
               422,
@@ -65,6 +74,9 @@ export async function POST(req) {
     child.stdin.end(
       JSON.stringify({
         spec: q.spec,
+        method: q.method || "GET",
+        body: q.body || "",
+        confirm: q.confirm === true,
         path: q.path || "",
         target: q.target || "",
         params: q.params || {},

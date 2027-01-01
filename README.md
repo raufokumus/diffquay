@@ -53,7 +53,29 @@ Build both components as described below. In **Contracts**, select **Open contra
 
 To try both outcomes, start `node demo.cjs`, select **Load example** and validate against `http://localhost:3000`. Change the port to 4000 to see a balance type mismatch.
 
-The explorer checks documented status codes, content type, empty responses and JSON schemas. Non-JSON bodies or missing schemas are marked unverified. It does not validate response headers beyond Content-Type or use server base paths, auth or query parameters. Only GET can be executed. Uploaded files remain in memory. Validation summaries are saved locally. Response values are inspected locally without storage. Previously captured shapes cannot reproduce full validation.
+The explorer checks documented status codes, content type, empty responses and JSON schemas. Non-JSON bodies or missing schemas are marked unverified. It does not validate response headers beyond Content-Type or use server base paths, auth or query parameters. GET is the default. POST, PUT and PATCH require individual confirmation. Uploaded files remain in memory. Validation summaries are saved locally. Response values are inspected locally without storage. Previously captured shapes cannot reproduce full validation.
+
+### JSON writes and masking
+
+Choose **Contracts → Load example**, select POST, PUT or PATCH on /api/users/42 and enter `{"name":"Test","password":"demo-only"}`. Expand **Masked preview** to inspect what will be hidden, then confirm a single send. The demo server returns a static response without storing your changes. Real test APIs can modify data. Never retry a timed-out write without checking its effect.
+
+- Live validation checks the declared application/json request schema when present. Single writes require valid JSON up to 2 MiB. Multipart and JSON Patch media types are not supported.
+- The editor displays your input. Confirming sends the original JSON to the local service. The proxy also returns the original response to its caller. The local history stores type placeholders instead of scalar values. Sensitive subtrees can be collapsed, so their inner changes may not be detected.
+- Masking recognizes common password, token, API key, cookie, email, payment and other secret fields. It also checks paths and dynamic keys for patterns such as email addresses and long identifiers. This is heuristic. Review paths, property names, contract metadata and diagnostics before sharing. Previous records and exported files are unchanged.
+- A masked route cannot be replayed. In **Traffic**, select an individual write and supply a fresh body. Batches skip writes. A replay sends to the selected target without contract validation.
+
+For native recording, opt in explicitly. Every accepted write to that recorder is forwarded without a second prompt. Keep it on a trusted test machine.
+
+```powershell
+.\diffquay.exe record --allow-writes --target http://localhost:3000
+```
+
+Send a request from a separate terminal and use its actual request ID for replay. The method must match the saved request.
+
+```powershell
+Invoke-RestMethod http://127.0.0.1:8787/api/users/42 -Method Patch -ContentType application/json -Body '{"name":"Test"}'
+'{"name":"Replay"}' | .\diffquay.exe report diffquay.db 1 http://localhost:4000 --write PATCH
+```
 
 ### Batch validation
 
@@ -66,7 +88,7 @@ Choose **Validate all** to run eligible GET operations sequentially. Searching b
 - Missing path values, non-GET methods, network errors, unverified responses and cancellations reduce coverage without affecting compatibility. Undocumented HTTP status codes count as mismatches. Each operation has equal weight.
 - Changing the contract, filter, origin or path inputs clears the current view but preserves saved runs. A single response check does not update a previous batch.
 
-For a mixed result, load the example against port 4000. Without an ID, two requests run and one is skipped. Expect 50% compatibility and 66.7% coverage. Enter 42 for the skipped operation and run all three for 33.3% compatibility and 100% coverage.
+For a mixed result, load the example against port 4000. Without an ID, two GET requests run and four operations are skipped. Expect 50% compatibility and 33.3% coverage. Enter 42 for the skipped GET operation and run all three reads for 33.3% compatibility and 50% coverage. The three writes remain excluded.
 
 ### Test history
 
@@ -127,13 +149,8 @@ Replace the IDs with your own. The report command takes a request ID and prints 
 
 ## Local use and privacy
 
-Keep the dashboard on loopback. There is no login. Use trusted local test services only. GET requests can have side effects. The dashboard accepts HTTP origins on localhost or 127.0.0.1 with explicit ports. Redirects are not followed. No query strings, request bodies or credential forwarding. Responses must be empty or valid JSON within 2 MiB and 10 seconds. Paths, keys, targets and timings remain visible. Keep the database and JSONL files private.
+Keep the dashboard on loopback. There is no login. Use trusted local test services only. GET requests can have side effects. The dashboard accepts HTTP origins on localhost or 127.0.0.1 with explicit ports. Redirects are not followed. Query strings and credential headers are not forwarded. JSON bodies are sent as supplied. Responses must be empty or valid JSON within 2 MiB and 10 seconds. Paths, keys, targets and timings remain visible. Keep the database and JSONL files private.
 
 ## Verification
 
 Run `go test ./...` and `go vet ./...` at the root. Run `npm ci` and `npm run build` in dashboard. GitHub Actions repeats these checks on pushes and pull requests. Version tags also produce a Windows x64 CLI artifact.
-
-
-
-
-

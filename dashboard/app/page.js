@@ -301,7 +301,7 @@ export default function Page() {
                         >
                           <span>{r.recorded.slice(-8)}</span>
                           <code title={r.uri}>
-                            <b>GET </b>
+                            <b>{r.method || "GET"} </b>
                             {r.uri}
                           </code>
                           <b className={r.status >= 400 ? "warn" : ""}>
@@ -326,6 +326,14 @@ export default function Page() {
                         ? "No body"
                         : JSON.stringify(types(selected.shape), null, 2)}
                     </pre>
+                    {selected.request !== undefined && (
+                      <>
+                        <span>Request · values cleared</span>
+                        <pre>
+                          {JSON.stringify(types(selected.request), null, 2)}
+                        </pre>
+                      </>
+                    )}
                     <span>Recorded types only · Values hidden</span>
                   </aside>
                 </div>

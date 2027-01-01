@@ -29,17 +29,20 @@ export function GET(request) {
     const rows = id
       ? db
           .prepare(
-            "SELECT id,recorded,json_extract(payload,'$.uri') uri,json_extract(payload,'$.status') status,json_extract(payload,'$.ms') ms FROM requests WHERE session_id=? ORDER BY id DESC LIMIT 200",
+            "SELECT id,recorded,coalesce(json_extract(payload,'$.method'),'GET') method,json_extract(payload,'$.redacted') redacted,json_extract(payload,'$.uri') uri,json_extract(payload,'$.status') status,json_extract(payload,'$.ms') ms FROM requests WHERE session_id=? ORDER BY id DESC LIMIT 200",
           )
           .all(id)
       : [];
     const selected = Number(new URL(request.url).searchParams.get("request"));
     const item = rows.find((r) => r.id === selected) || rows[0];
-    if (item)
-      item.shape = JSON.parse(
+    if (item) {
+      const record = JSON.parse(
         db.prepare("SELECT payload FROM requests WHERE id=?").get(item.id)
           .payload,
-      ).shape;
+      );
+      item.shape = record.shape;
+      item.request = record.request;
+    }
     return Response.json(
       { sessions, rows },
       { headers: { "Cache-Control": "no-store" } },

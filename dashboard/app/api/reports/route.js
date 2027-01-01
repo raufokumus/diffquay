@@ -1,6 +1,6 @@
 import { DatabaseSync } from "node:sqlite";
 import { execFile } from "node:child_process";
-import { promisify } from "node:util";
+
 import { resolve } from "node:path";
 import { existsSync } from "node:fs";
 const file = () => resolve(process.env.DIFFQUAY_DB || "../diffquay.db");
@@ -18,7 +18,13 @@ function allowed(req) {
 }
 export async function POST(req) {
   if (!allowed(req)) return send({}, 403);
-  const { id, target } = (await req.json().catch(() => null)) || {};
+  const {
+    id,
+    target,
+    method = "GET",
+    body,
+    confirm,
+  } = (await req.json().catch(() => null)) || {};
   if (
     !Number.isSafeInteger(id) ||
     id < 1 ||
@@ -37,18 +43,38 @@ export async function POST(req) {
       process.env.DIFFQUAY_BIN ||
         (process.platform === "win32" ? "../diffquay.exe" : "../diffquay"),
     );
-    const { stdout } = await promisify(execFile)(
-      bin,
-      ["report", file(), String(id), target],
-      { timeout: 16000, windowsHide: true },
-    );
+    const write = method !== "GET";
+    if (
+      write &&
+      (!["POST", "PUT", "PATCH"].includes(method) ||
+        typeof body !== "string" ||
+        confirm !== true ||
+        Buffer.byteLength(body) > 2097152)
+    )
+      return send({ error: "A confirmed JSON write is required." }, 400);
+    const stdout = await new Promise((resolve, reject) => {
+      const child = execFile(
+        bin,
+        [
+          "report",
+          file(),
+          String(id),
+          target,
+          ...(write ? ["--write", method] : []),
+        ],
+        { timeout: 16000, windowsHide: true },
+        (err, out) => (err ? reject(err) : resolve(out)),
+      );
+      child.stdin.on("error", () => {});
+      child.stdin.end(write ? body : "");
+    });
     return send({ id: Number(stdout.trim()) });
   } catch (e) {
     return send(
       {
         error:
           e.code === "ENOENT"
-            ? "Set DIFFQUAY_BIN to the v0.3 executable."
+            ? "Set DIFFQUAY_BIN to the latest executable."
             : "Replay failed. Check the local target, JSON response and database.",
       },
       502,
@@ -85,4 +111,3 @@ export function GET(req) {
     db?.close();
   }
 }
-

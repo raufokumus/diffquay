@@ -1,3 +1,4 @@
+import { scrub, redactPath } from "./privacy.mjs";
 import { createHash } from "node:crypto";
 import { summarize } from "./batch.mjs";
 const hash = (x) => createHash("sha256").update(x).digest("hex");
@@ -31,15 +32,15 @@ export function save(db, data) {
     )
       throw new TypeError("Invalid row");
     return {
-      op: { Method: op.Method, Path: op.Path },
+      op: { Method: op.Method, Path: redactPath(op.Path) },
       state,
-      reason: typeof reason === "string" ? reason.slice(0, 400) : "",
+      reason: typeof reason === "string" ? scrub(reason).slice(0, 400) : "",
       response: response
         ? {
             Status: Number(response.Status),
             Millis: Number(response.Millis),
             Issues: response.Issues.slice(0, 30).map((x) =>
-              String(x).slice(0, 500),
+              scrub(x).slice(0, 500),
             ),
           }
         : undefined,
@@ -64,8 +65,8 @@ export function save(db, data) {
     )
     .run(
       series,
-      title,
-      version,
+      scrub(title),
+      scrub(version),
       kind,
       target,
       items.length,

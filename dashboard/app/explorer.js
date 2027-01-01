@@ -1,3 +1,5 @@
+import BodyEditor, { confirmWrite } from "./body-editor";
+import { preview } from "./privacy.mjs";
 import RunHistory from "./run-history";
 import { classify } from "./batch.mjs";
 import BatchResults from "./batch-results";
@@ -50,15 +52,20 @@ export default function Explorer() {
     [batch, report] = useState(null),
     [running, run] = useState(false),
     [result, show] = useState(null);
+  const [raw, change] = useState("");
+  const writing = op && op.Method !== "GET";
   const stop = useRef(false);
   const params = values[op?.Path] || {};
   function select(x) {
     choose(x);
+    change("");
 
     show(null);
     fail("");
   }
   async function submit(file, live = false) {
+    if (live && writing && !confirmWrite(op.Method, target, op.Path, raw))
+      return;
     remember(null);
     wait(true);
     fail("");
@@ -66,7 +73,15 @@ export default function Explorer() {
     try {
       if (file?.size > 2097152) throw Error("Choose a file up to 2 MiB.");
       const body = live
-        ? { spec: doc.spec, path: op.Path, target, params }
+        ? {
+            spec: doc.spec,
+            path: op.Path,
+            target,
+            params,
+            method: op.Method,
+            confirm: writing,
+            body: writing ? raw : "",
+          }
         : file
           ? { spec: await file.text() }
           : { demo: true };
@@ -78,6 +93,7 @@ export default function Explorer() {
       const d = await res.json();
       if (!res.ok) throw Error(d.error || "Could not read the contract.");
       if (live) {
+        change("");
         show(d);
         await persist("Single", [{ op, state: classify(d), response: d }]);
       } else {
@@ -198,7 +214,7 @@ export default function Explorer() {
               <h2>{busy ? "Reading contract…" : "Inspect an API contract"}</h2>
               <p>
                 Open a self-contained file to browse operations and validate a
-                live GET response.
+                live response.
               </p>
             </div>
           ) : (
@@ -305,7 +321,7 @@ export default function Explorer() {
                         <span>{types.join(", ") || "No body"}</span>
                       </div>
                     ))}
-                    {op.Method === "GET" ? (
+                    {["GET", "POST", "PUT", "PATCH"].includes(op.Method) ? (
                       <form
                         onSubmit={(e) => {
                           e.preventDefault();
@@ -330,13 +346,32 @@ export default function Explorer() {
                             />
                           </label>
                         ))}
-                        <button className="primary" disabled={busy || !target}>
+                        {writing && (
+                          <BodyEditor
+                            raw={raw}
+                            change={(v) => {
+                              change(v);
+                              show(null);
+                            }}
+                            disabled={busy}
+                          />
+                        )}
+                        <button
+                          className="primary"
+                          disabled={
+                            busy || !target || (writing && !preview(raw))
+                          }
+                        >
                           <Play />
-                          {busy ? "Working…" : "Validate response"}
+                          {busy
+                            ? "Working…"
+                            : writing
+                              ? "Send " + op.Method + " & validate"
+                              : "Validate response"}
                         </button>
                         <p>
-                          Sends one GET without credentials or query parameters.
-                          Use a trusted local API.
+                          Sends one {op.Method} without credentials or query
+                          parameters. Use a trusted local API.
                         </p>
                         {result && (
                           <div role="status" className="verdict">
@@ -363,8 +398,8 @@ export default function Explorer() {
                       </form>
                     ) : (
                       <p>
-                        Read-only preview. Live validation is available for GET
-                        operations.
+                        Read-only preview. Live validation supports GET, POST,
+                        PUT and PATCH operations.
                       </p>
                     )}
                   </aside>

@@ -712,3 +712,34 @@ nav [aria-pressed="true"] {
 .exports [role="alert"] {
   color: var(--warn);
 }
+.bodyEditor {
+  margin: 14px 0;
+  min-width: 0;
+}
+.bodyEditor label {
+  display: grid;
+  gap: 8px;
+}
+.bodyEditor textarea {
+  font: 13px/1.55 monospace;
+  min-height: 110px;
+  resize: vertical;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--ink);
+  border-radius: 7px;
+  padding: 12px;
+  width: 100%;
+  box-sizing: border-box;
+}
+.bodyEditor summary {
+  cursor: pointer;
+  color: var(--violet);
+}
+.bodyEditor pre {
+  overflow: auto;
+  max-height: 220px;
+}
+.bodyEditor p {
+  font-size: 12px;
+}
