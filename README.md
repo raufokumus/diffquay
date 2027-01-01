@@ -118,6 +118,8 @@ Examples use `./diffquay`. In PowerShell use `.\diffquay.exe` and `curl.exe`. In
 
 See [configurable comparisons](ROADMAP.md) for `diff --strict`, `--ignore` and `--json`.
 
+**v0.6 preview on main** — [Compare entire snapshot directories](ROADMAP.md#try-a-batch-from-a-source-build) with `diff --batch`. Build from source to use this command.
+
 No running API is needed. The included fixtures deliberately produce two findings and exit with code 1.
 
 ```sh

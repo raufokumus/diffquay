@@ -112,6 +112,7 @@ func diffCommand(args []string, out, errOut io.Writer) int {
 	flags.Usage = func() { fmt.Fprintln(errOut, "Usage: diffquay diff [options] BEFORE AFTER"); flags.PrintDefaults() }
 	var p policy
 	machine := flags.Bool("json", false, "Emit structured JSON without scalar values")
+	batch := flags.Bool("batch", false, "Compare two directories of JSON snapshots recursively")
 	p.bind(flags)
 	if err := flags.Parse(args); err != nil {
 		if err == flag.ErrHelp {
@@ -122,6 +123,9 @@ func diffCommand(args []string, out, errOut io.Writer) int {
 	if flags.NArg() != 2 {
 		flags.Usage()
 		return 2
+	}
+	if *batch {
+		return compareBatch(flags.Arg(0), flags.Arg(1), p, *machine, out, errOut)
 	}
 	return compareFiles(flags.Args(), p, *machine, out, errOut)
 }

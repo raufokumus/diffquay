@@ -1,4 +1,26 @@
-# DiffQuay v0.5 roadmap
+# DiffQuay v0.6 roadmap
+
+## Regression suites
+
+1. **Available on main** — Compare two snapshot directories offline with one shared profile. Run `diff --batch` locally or in a CI job.
+2. **Planned** — Add per-file thresholds and JUnit test cases so a failing endpoint is visible in the CI test summary.
+3. **Planned** — Let users select saved recordings in Traffic, preview the target and run a read-only replay suite. Keep write requests out of the initial version.
+4. **Planned** — Save suite results in SQLite and show newly failing and recovered endpoints across runs.
+
+### Try a batch from a source build
+
+```sh
+go build -o diffquay .
+./diffquay diff --batch --json --profile testdata/ci/orders.json testdata/batch/before testdata/batch/after
+```
+
+Expect one finding in `orders.json` and a pass in `users.json`. The profile ignores changing ID types under `/items/*/id`. The quantity type change still fails the run.
+
+Use dedicated snapshot directories. Files ending in lowercase `.json` are paired recursively by exact relative path. Each added or removed file counts once in every mode. Matched files use the usual comparison rules. The output includes file names and field paths, which can be sensitive. Keep profiles outside the snapshot directories.
+
+Exit codes are 0 for a clean run, 1 for findings and 2 for input or output errors. Invalid JSON on either side, even in an unmatched file, stops the run without a partial report. Two directories with no snapshots also return 2. Directory symlinks are skipped and symlinked JSON files are rejected.
+
+# Shipped in v0.5
 
 ## 1. Configurable offline comparisons — implemented on main
 

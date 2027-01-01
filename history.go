@@ -39,6 +39,7 @@ func help() {
   report DB REQUEST_ID TARGET               Replay GET, or append --write METHOD with JSON on stdin
   spec BASE [CANDIDATE]                     Validate or compare API contracts
   diff [--strict] [--ignore /path] [--json] BEFORE AFTER   Compare JSON structure
+  diff --batch [--profile FILE] [--json] BEFORE AFTER      Compare snapshot directories
   Offline      diffquay before.json after.json
   Help         diffquay <command> --help
 `)

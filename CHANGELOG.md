@@ -1,6 +1,10 @@
 # Changelog
 
-## [0.5.0](releases/v0.5.0.md) — Release candidate
+## Unreleased
+
+- Compare directories of JSON snapshots with `diff --batch`, including portable profile support and per-file JSON results.
+
+## [0.5.0](releases/v0.5.0.md) — 2027-01-01
 
 - Import and export portable JSON profiles, match array indices with wildcards and run threshold-based CI checks with JSON, JUnit and Markdown results.
 
