@@ -2,7 +2,7 @@ name: diffquay
 services:
   dashboard:
     build: .
-    image: diffquay-local:0.5-dev
+    image: diffquay-local:0.5.0
     init: true
     ports:
       - "127.0.0.1:${DIFFQUAY_PORT:-4311}:4310"
@@ -14,7 +14,7 @@ services:
       timeout: 5s
       retries: 6
   demo:
-    image: diffquay-local:0.5-dev
+    image: diffquay-local:0.5.0
     pull_policy: never
     network_mode: service:dashboard
     depends_on:

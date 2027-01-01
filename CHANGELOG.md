@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## [0.5.0](releases/v0.5.0.md) — Release candidate
 
 - Import and export portable JSON profiles, match array indices with wildcards and run threshold-based CI checks with JSON, JUnit and Markdown results.
 

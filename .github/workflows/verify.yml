@@ -20,6 +20,7 @@ jobs:
       - run: go mod verify && go test ./... && go vet ./...
       - name: Test comparison thresholds and report formats
         run: go build -o "$RUNNER_TEMP/diffquay" . && python3 .github/test_compare.py "$RUNNER_TEMP/diffquay"
+      - run: node .github/release-test.mjs "$RUNNER_TEMP/diffquay"
       - name: Check Go dependencies
         run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
       - name: Check dashboard dependencies
@@ -66,9 +67,54 @@ jobs:
           path: diffquay-${{ matrix.target }}.*
           if-no-files-found: error
 
+  release-test:
+    needs: package
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: ubuntu-latest, target: linux-amd64 }
+          - { runner: windows-latest, target: windows-amd64 }
+          - { runner: macos-latest, target: darwin-arm64 }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: cli-${{ matrix.target }}
+          path: dist
+      - name: Run packaged CLI against the profile, replay and CI fixtures
+        shell: bash
+        env:
+          TARGET: ${{ matrix.target }}
+        run: |
+          set -euo pipefail
+          cd dist
+          bin=diffquay
+          if [[ $TARGET == windows-* ]]; then
+            unzip "diffquay-$TARGET.zip"
+            bin=diffquay.exe
+          else
+            tar xzf "diffquay-$TARGET.tar.gz"
+          fi
+          test -s LICENSE
+          cd ..
+          "./dist/$bin" spec contracts/openapi.yaml
+          node .github/release-test.mjs "dist/$bin"
+          python .github/test_compare.py "dist/$bin"
+
   draft:
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
-    needs: [verify, package]
+    needs: [verify, package, release-test]
     runs-on: ubuntu-latest
     permissions:
       contents: write

@@ -4,10 +4,35 @@
 
 [![Build and tests](https://github.com/raufokumus/diffquay/actions/workflows/verify.yml/badge.svg)](https://github.com/raufokumus/diffquay/actions/workflows/verify.yml)
 [![API contracts](https://github.com/raufokumus/diffquay/actions/workflows/contracts.yml/badge.svg)](https://github.com/raufokumus/diffquay/actions/workflows/contracts.yml)
+[![JSON comparison](https://github.com/raufokumus/diffquay/actions/workflows/comparison.yml/badge.svg)](https://github.com/raufokumus/diffquay/actions/workflows/comparison.yml)
 
-**A local API testing toolkit for Go, HTTP and OpenAPI workflows.** Record a baseline, replay requests against another build and inspect changes in a browser or terminal. DiffQuay works with HTTP services written in any language.
+**Catch API changes that still return HTTP 200.** DiffQuay records local HTTP traffic, replays requests against another build and compares JSON structure. Check a running API against OpenAPI or Swagger, then take the same JSON comparison rules from the dashboard to your terminal and CI.
 
-[**Download v0.4.0**](https://github.com/raufokumus/diffquay/releases/tag/v0.4.0) · [v0.5 roadmap](ROADMAP.md) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [MIT](LICENSE) · [Quick start](#quick-start) · [CLI](#cli-reference) · [Contract checks](#contract-checks) · [Privacy](#privacy-and-limits) · [Development](#development)
+[**Latest stable download**](https://github.com/raufokumus/diffquay/releases/latest) · [v0.5.0 release notes](releases/v0.5.0.md) · [Quick start](#quick-start) · [CLI](#cli-reference) · [CI](#json-comparison-in-ci) · [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md) · [MIT](LICENSE)
+
+## One profile for local replay and CI
+
+An orders endpoint changes the type of `quantity` from number to string and adds `currency`. Your team also expects item IDs to change. With v0.5.0, import the [Orders profile](testdata/ci/orders.json) in **Traffic → Rules**, review `/items/*/id` and apply it. Strict mode reports both structural changes while ignoring IDs across the array.
+
+![Import the Orders profile, apply a wildcard and inspect two findings in a replay](dashboard/profiles-demo.gif)
+
+**Try the comparison without a server.** Use the v0.5.0 source checkout and Go 1.26+. Older binaries such as v0.4.0 do not support profiles.
+
+```sh
+go build -o diffquay .
+./diffquay diff --profile testdata/ci/orders.json testdata/ci/baseline.json testdata/ci/breaking.json
+```
+
+On Windows build `diffquay.exe` and use `.\diffquay.exe`. The example exits with code 1 and prints two findings.
+
+```text
+$/items/0/quantity type changed (number -> string)
+$/items/1/currency added
+```
+
+Replace `breaking.json` with `candidate.json` to see a passing comparison. Add `--json` before the file paths for structured output. The [CI gate](#json-comparison-in-ci) also writes JUnit XML and a Markdown summary. An exclusion changes the findings, not the stored data. Review field names before sharing profiles or reports.
+
+[Comparison profiles](#comparison-profiles) · [Contract checks](#contract-checks) · [Privacy](#privacy-and-limits) · [Changelog](CHANGELOG.md) · [Roadmap](ROADMAP.md)
 
 ## Contract Explorer demo
 
@@ -91,7 +116,7 @@ Examples use `./diffquay`. In PowerShell use `.\diffquay.exe` and `curl.exe`. In
 
 ### Offline comparison
 
-Building from `main`? See [configurable comparisons](ROADMAP.md) for `diff --strict`, `--ignore` and `--json`.
+See [configurable comparisons](ROADMAP.md) for `diff --strict`, `--ignore` and `--json`.
 
 No running API is needed. The included fixtures deliberately produce two findings and exit with code 1.
 
@@ -144,7 +169,7 @@ The traffic inspector refreshes every two seconds and shows the latest 100 sessi
 
 ### Replay rules
 
-Available on `main` for v0.5 development. Rebuild both the CLI and dashboard or run `docker compose up --build -d --wait`. Use real recordings in **Traffic**. The simulated preview has fixed results.
+Available since v0.5.0. Rebuild both the CLI and dashboard or run `docker compose up --build -d --wait`. Use real recordings in **Traffic**. The simulated preview has fixed results.
 
 1. Set the replay target and choose a request or **Filtered GET**.
 2. Open **Rules**. Enable **Strict mode** to count added fields and array length changes. Enter one JSON Pointer or array wildcard path per line under **Excluded paths**, for example `/meta/requestId` or `/items/0/debug`.
