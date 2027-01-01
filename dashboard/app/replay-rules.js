@@ -88,11 +88,12 @@ export default function Rules({ target, rules, change, busy, open, toggle }) {
             spellCheck={false}
             value={text}
             onChange={(e) => setText(e.target.value)}
-            placeholder={"/meta/requestId\n/items/0/debug"}
+            placeholder={"/meta/requestId\n/items/*/id"}
           />
           <p>
-            One JSON Pointer per line. Use ~1 for / and ~0 for ~. Paths are
-            saved in reports. Exclusions do not redact data.
+            One path per line. Use /items/*/id for every array item. Use ~1 for
+            / and ~0 for ~. Paths are saved in reports. Exclusions do not redact
+            data.
           </p>
           {error && (
             <p role="alert" className="warn">

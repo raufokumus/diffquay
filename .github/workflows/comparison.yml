@@ -1,0 +1,58 @@
+name: JSON comparison
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      baseline:
+        description: Baseline JSON path in this checkout
+        required: true
+        default: testdata/ci/baseline.json
+      candidate:
+        description: Candidate JSON path in this checkout
+        required: true
+        default: testdata/ci/candidate.json
+      profile:
+        description: Portable profile path in this checkout
+        required: true
+        default: testdata/ci/orders.json
+      max_changes:
+        description: Maximum allowed number of findings
+        required: true
+        default: '0'
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+      - run: go build -o "$RUNNER_TEMP/diffquay" .
+      - name: Compare JSON with a portable profile
+        env:
+          BASELINE: ${{ inputs.baseline || 'testdata/ci/baseline.json' }}
+          CANDIDATE: ${{ inputs.candidate || 'testdata/ci/candidate.json' }}
+          PROFILE: ${{ inputs.profile || 'testdata/ci/orders.json' }}
+          LIMIT: ${{ inputs.max_changes || '0' }}
+        run: |
+          python3 .github/compare.py --max-changes="$LIMIT" -- "$RUNNER_TEMP/diffquay" "$BASELINE" "$CANDIDATE" "$PROFILE"
+      - name: Summarize comparison
+        if: always()
+        run: |
+          if test -f diffquay-results/summary.md; then
+            cat diffquay-results/summary.md >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: diffquay-comparison
+          path: diffquay-results/
+          retention-days: 7
+          if-no-files-found: warn

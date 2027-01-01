@@ -1,0 +1,1 @@
+{"version":1,"name":"Orders","rules":{"strict":true,"ignore":["/items/*/id"]}}

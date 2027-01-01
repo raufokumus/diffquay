@@ -1,5 +1,5 @@
 import Rules from "./replay-rules";
-import { defaults } from "./rules.mjs";
+import { defaults, nextPaths } from "./rules.mjs";
 import BodyEditor, { confirmWrite } from "./body-editor";
 import { preview } from "./privacy.mjs";
 import { useState, useRef } from "react";
@@ -22,7 +22,7 @@ function Compare({ report: r }) {
   const before = describe(r.before.shape),
     after = describe(r.after.shape);
   const lines = [];
-  const excluded = new Set(applied.ignore);
+
   function align(
     a,
     b,
@@ -30,10 +30,9 @@ function Compare({ report: r }) {
     key = "",
     left = "",
     right = "",
-    path = "",
-    ignored = false,
+    paths = applied.ignore,
   ) {
-    ignored ||= excluded.has(path);
+    const ignored = paths === null;
     const obj = (x) => x !== null && typeof x === "object";
     const fmt = (x) => (x === undefined ? null : JSON.stringify(x));
     if (obj(a) && obj(b) && Array.isArray(a) === Array.isArray(b)) {
@@ -55,8 +54,7 @@ function Compare({ report: r }) {
           arr ? "" : JSON.stringify(k) + ": ",
           k === la ? "" : ",",
           k === lb ? "" : ",",
-          path + "/" + k.replaceAll("~", "~0").replaceAll("/", "~1"),
-          ignored,
+          ignored ? null : nextPaths(paths, k, arr),
         );
       lines.push([indent + close + left, indent + close + right]);
     } else

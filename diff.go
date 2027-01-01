@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"sort"
+	"strconv"
 	"strings"
 )
 
@@ -35,11 +36,8 @@ var escapeKey = strings.NewReplacer("~", "~0", "/", "~1")
 
 func (p policy) findings(root string, a, b any) []finding {
 	out := []finding{}
-	var walk func(string, any, any)
-	walk = func(path string, a, b any) {
-		if p.ignored[path] {
-			return
-		}
+	var walk func(string, any, any, patterns)
+	walk = func(path string, a, b any, pending patterns) {
 		if kind(a) != kind(b) {
 			out = append(out, finding{path, "type", kind(a), kind(b)})
 			return
@@ -48,18 +46,25 @@ func (p policy) findings(root string, a, b any) []finding {
 		case map[string]any:
 			y := b.(map[string]any)
 			for k, v := range x {
-				child := path + "/" + escapeKey.Replace(k)
+				key := escapeKey.Replace(k)
+				child := path + "/" + key
+				next, skip := pending.step(key, false)
+				if skip {
+					continue
+				}
 				if w, ok := y[k]; ok {
-					walk(child, v, w)
-				} else if !p.ignored[child] {
+					walk(child, v, w, next)
+				} else {
 					out = append(out, finding{Path: child, Change: "removed"})
 				}
 			}
 			if p.strict {
 				for k := range y {
 					if _, ok := x[k]; !ok {
-						child := path + "/" + escapeKey.Replace(k)
-						if !p.ignored[child] {
+						key := escapeKey.Replace(k)
+						child := path + "/" + key
+						_, skip := pending.step(key, false)
+						if !skip {
 							out = append(out, finding{Path: child, Change: "added"})
 						}
 					}
@@ -71,11 +76,19 @@ func (p policy) findings(root string, a, b any) []finding {
 				out = append(out, finding{path, "length", fmt.Sprint(len(x)), fmt.Sprint(len(y))})
 			}
 			for i := 0; i < min(len(x), len(y)); i++ {
-				walk(fmt.Sprintf("%s/%d", path, i), x[i], y[i])
+				key := fmt.Sprint(i)
+				next, skip := pending.step(key, true)
+				if !skip {
+					walk(path+"/"+key, x[i], y[i], next)
+				}
 			}
 		}
 	}
-	walk(root, a, b)
+	var paths patterns
+	for path := range p.ignored {
+		paths = append(paths, strings.TrimPrefix(path, "$/"))
+	}
+	walk(root, a, b, paths)
 	sort.Slice(out, func(i, j int) bool { return out[i].Path < out[j].Path })
 	return out
 }
@@ -156,12 +169,59 @@ func (p *policy) bind(flags *flag.FlagSet) {
 	if p.ignored == nil {
 		p.ignored = map[string]bool{}
 	}
-	flags.BoolVar(&p.strict, "strict", false, "Also detect added keys and array length changes")
-	flags.Func("ignore", "Skip a JSON Pointer subtree, e.g. /meta/id (repeatable)", func(s string) error {
-		if !strings.HasPrefix(s, "/") || strings.Contains(strings.NewReplacer("~0", "", "~1", "").Replace(s), "~") {
+	var loaded, inline bool
+	flags.Func("profile", "Load one portable JSON profile instead of inline rules", func(file string) error {
+		if loaded || inline {
+			return fmt.Errorf("use one profile without inline rules")
+		}
+		profile, err := readProfile(file)
+		if err != nil {
+			return err
+		}
+		*p = profile
+		loaded = true
+		return nil
+	})
+	flags.BoolFunc("strict", "Also detect added keys and array length changes", func(value string) error {
+		if loaded {
+			return fmt.Errorf("cannot combine --profile with inline rules")
+		}
+		v, err := strconv.ParseBool(value)
+		if err != nil {
+			return err
+		}
+		inline = true
+		p.strict = v
+		return nil
+	})
+	flags.Func("ignore", "Skip a subtree, e.g. /items/*/id (repeatable)", func(s string) error {
+		if loaded {
+			return fmt.Errorf("cannot combine --profile with inline rules")
+		}
+		inline = true
+		if !validPointer(s) {
 			return fmt.Errorf("expected a JSON Pointer starting with / and using ~0 or ~1 escapes")
 		}
 		p.ignored["$"+s] = true
 		return nil
 	})
+}
+
+// Each entry is the unconsumed suffix of one escaped pointer.
+// A star matches any array index, but only a literal star on objects.
+type patterns []string
+
+func (paths patterns) step(key string, array bool) (patterns, bool) {
+	var next patterns
+	for _, path := range paths {
+		segment, tail, more := strings.Cut(path, "/")
+		if segment != key && !(array && segment == "*") {
+			continue
+		}
+		if !more {
+			return nil, true
+		}
+		next = append(next, tail)
+	}
+	return next, false
 }

@@ -147,7 +147,7 @@ The traffic inspector refreshes every two seconds and shows the latest 100 sessi
 Available on `main` for v0.5 development. Rebuild both the CLI and dashboard or run `docker compose up --build -d --wait`. Use real recordings in **Traffic**. The simulated preview has fixed results.
 
 1. Set the replay target and choose a request or **Filtered GET**.
-2. Open **Rules**. Enable **Strict mode** to count added fields and array length changes. Enter one exact JSON Pointer per line under **Excluded paths**, for example `/meta/requestId` or `/items/0/debug`.
+2. Open **Rules**. Enable **Strict mode** to count added fields and array length changes. Enter one JSON Pointer or array wildcard path per line under **Excluded paths**, for example `/meta/requestId` or `/items/0/debug`.
 3. Choose **Apply rules → Run replay**. **Reports** shows the rules used for that run. Excluded fields remain visible in the recorded and replayed shapes. Exclusion does not redact data. Avoid sensitive keys because paths are saved in SQLite.
 4. **Reset rules** restores the defaults. Changing the target or reloading clears active rules. Older reports use default settings.
 
@@ -176,6 +176,38 @@ In **Traffic**, enter the **Replay target** before opening **Rules**. Profiles a
 4. **Delete** asks for confirmation. Deleting a profile keeps the current rules and past reports intact. **Reset rules** clears the active comparison settings. **Cancel** discards unapplied edits but does not undo a save or deletion.
 
 Profiles store the name, exact local origin, strict mode and excluded paths in the dashboard SQLite database. Keep secrets out of names and paths. Reports preserve the rules used at replay time, independent of later profile edits. If another tab changes a profile, reopen **Rules** before editing it again.
+
+### Portable profiles and array wildcards
+
+In **Traffic → Rules**, **Export JSON** downloads the current name and rules, including unsaved edits. **Import JSON** loads a draft without changing the replay target, running a request or overwriting a saved profile. Review paths before choosing **Apply rules** or **Save profile**. Share only sanitized names and paths.
+
+The [Orders example](testdata/ci/orders.json) uses the v1 format. Supply UTF-8 JSON without a BOM, up to 64 KiB. Extra fields such as `target` are rejected.
+
+```json
+{"version":1,"name":"Orders","rules":{"strict":true,"ignore":["/items/*/id"]}}
+```
+
+A standalone `*` matches any one array index. `/items/*/id` skips each item's `id` subtree, including added and removed IDs. `/groups/*/items/*/id` handles nested arrays. For objects, `*` matches only a key literally named `*`. Strict mode still checks parent array lengths. Arrays are compared by index.
+
+Use `--profile` instead of inline `--strict` or `--ignore` options. Quote wildcard paths in shell commands.
+
+```sh
+./diffquay diff --json --profile testdata/ci/orders.json testdata/ci/baseline.json testdata/ci/candidate.json
+./diffquay replay --target http://localhost:4000 --profile testdata/ci/orders.json
+./diffquay report diffquay.db 1 http://localhost:4000 --profile testdata/ci/orders.json
+```
+
+### JSON comparison in CI
+
+The [JSON comparison workflow](.github/workflows/comparison.yml) checks the bundled Orders fixtures on pull requests and pushes to `main`. Set the default paths in the workflow to check your own sanitized responses. For a one-off run, open **Actions → JSON comparison → Run workflow** and supply repository-relative paths for the baseline, candidate and profile. Set `max_changes` to a nonnegative integer (default 0). Use `testdata/ci/breaking.json` as the candidate to see two findings.
+
+Other CI systems can run the same gate from the checkout with Python 3.9+ and a built CLI. On Windows use `python` and `.\diffquay.exe`.
+
+```sh
+python3 .github/compare.py ./diffquay testdata/ci/baseline.json testdata/ci/breaking.json testdata/ci/orders.json --max-changes=2
+```
+
+The gate returns 0 within budget, 1 above budget and 2 for input or execution errors. It writes `report.json`, `junit.xml` and `summary.md` under `diffquay-results/`. Actions uploads the files even on comparison failure and retains them for seven days. JSON reports include field paths. The workflow does not deploy services or change merge rules.
 
 ## Contract checks
 

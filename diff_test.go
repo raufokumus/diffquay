@@ -60,3 +60,49 @@ func TestDiffOptions(t *testing.T) {
 		}
 	}
 }
+
+func TestPortableProfile(t *testing.T) {
+	dir := "testdata/ci/"
+	profile := dir + "orders.json"
+	for _, tc := range []struct {
+		args []string
+		code int
+	}{
+		{[]string{"--profile", profile, dir + "baseline.json", dir + "candidate.json"}, 0},
+		{[]string{"--profile", profile, dir + "baseline.json", dir + "breaking.json"}, 1},
+		{[]string{"--profile", profile, "--strict", "a", "b"}, 2},
+		{[]string{"--ignore", "/id", "--profile", profile, "a", "b"}, 2},
+		{[]string{"--profile", profile, "--profile", profile, "a", "b"}, 2},
+	} {
+		var out, diag strings.Builder
+		if got := diffCommand(tc.args, &out, &diag); got != tc.code {
+			t.Fatal(tc.args, got, diag.String())
+		}
+	}
+	file := filepath.Join(t.TempDir(), "profile.json")
+	for _, body := range []string{
+		`{"version":1,"name":"X","rules":{"strict":true,"ignore":null}}`,
+		`{"version":2,"name":"X","rules":{"strict":true,"ignore":[]}}`,
+		`{"version":1,"name":"X","rules":{"strict":null,"ignore":[]}}`,
+		`{"version":1,"name":"X","target":"http://localhost:4000","rules":{"strict":true,"ignore":[]}}`,
+		`{"version":1,"name":"X","rules":{"strict":true,"ignore":["bad"]}}`,
+		strings.Repeat(" ", 65537),
+	} {
+		if err := os.WriteFile(file, []byte(body), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := readProfile(file); err == nil {
+			t.Fatal("invalid profile accepted")
+		}
+	}
+}
+
+func TestWildcardReplay(t *testing.T) {
+	p := policy{strict: true, ignored: map[string]bool{"$/items/*/id": true, "$/items/0/qty": true, "$/matrix/*/*/a~1b": true, "$/obj/*/id": true}}
+	a := sample{Status: 200, Shape: json.RawMessage(`{"items":[{"id":1,"qty":1},{"id":2},{"qty":2}],"matrix":[[{"a/b":3}]],"obj":{"0":{"id":1}}}`)}
+	b := sample{Status: 200, Shape: json.RawMessage(`{"items":[{"id":"x","qty":"1"},{},{"id":1,"qty":true},{}],"matrix":[[{}]],"obj":{"0":{}}}`)}
+	got, err := p.changes(a, b)
+	if err != nil || strings.Join(got, ",") != "$/items length changed (3 -> 4),$/items/2/qty type changed (number -> boolean),$/obj/0/id removed" {
+		t.Fatal(got, err)
+	}
+}

@@ -1,5 +1,5 @@
 import { localOrigin } from "./guard.mjs";
-import { ruleError } from "./rules.mjs";
+import { ruleError, profileNameOK } from "./rules.mjs";
 
 export function profiles(db, input) {
   const { action, id, revision, target, name, rules } = input ?? {};
@@ -22,13 +22,7 @@ export function profiles(db, input) {
       return invalid("Invalid profile revision.");
   }
   if (action === "create" || action === "update") {
-    if (
-      typeof name !== "string" ||
-      !name.trim() ||
-      name.length > 64 ||
-      !name.isWellFormed() ||
-      /[\u0000-\u001f\u007f]/.test(name)
-    )
+    if (!profileNameOK(name))
       return invalid("Use a profile name of 1–64 characters.");
     const error = ruleError(rules);
     if (error) return invalid(error);

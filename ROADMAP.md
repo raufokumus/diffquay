@@ -16,7 +16,7 @@ On Windows build `diffquay.exe` and use `.\diffquay.exe`. The example exits with
 ```
 
 - Default comparison detects removed keys and changed types. `--strict` also flags added keys and array length changes. Both modes ignore scalar value changes and compare arrays by shared index.
-- Repeat `--ignore` with exact JSON Pointer paths. Use `/items/0/id` for a nested key, `~1` for a literal slash and `~0` for a tilde. There are no wildcards. Ignoring one index leaves its parent array's length check active. Ignore the array to suppress both.
+- Repeat `--ignore` with JSON Pointer paths. Use `/items/0/id` for a nested key, `~1` for a literal slash and `~0` for a tilde. Use `/items/*/id` to skip identifiers across an array. Ignoring one index leaves its parent array's length check active. Ignore the array to suppress both.
 - `--json` emits a sorted changes array. Type and length findings include `before` and `after` strings. Exit codes are 0 for no findings, 1 for findings and 2 for invalid input. Errors go to stderr. Field names can be sensitive.
 - The JSON output flag applies only to offline comparisons. The v0.4.0 downloads predate this command.
 
@@ -28,6 +28,6 @@ Use [replay rules](README.md#replay-rules) in the CLI or Traffic inspector. Each
 
 [Comparison profiles](README.md#comparison-profiles) store named rules in SQLite for each local API origin. Preview and apply a profile, update it, or copy it to another target.
 
-## 4. CI checks — planned
+## 4. CI checks and portable profiles — implemented on main
 
-Provide a workflow example that uploads a structured report even on differences. Distinguish a failed comparison from a missing fixture. Cover Windows, Linux and macOS usage before tagging v0.5.0.
+Share [portable profiles](README.md#portable-profiles-and-array-wildcards) between the dashboard, CLI and [CI gate](README.md#json-comparison-in-ci). Cross-platform release verification remains a separate step.

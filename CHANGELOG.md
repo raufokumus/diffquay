@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Import and export portable JSON profiles, match array indices with wildcards and run threshold-based CI checks with JSON, JUnit and Markdown results.
+
 - Save named comparison profiles per API target in the Traffic inspector. Preview, rename, update, copy or delete profiles without changing previous reports.
 
 - Added strict comparison and JSON Pointer exclusions to session replay, individual reports and the Traffic inspector. Reports retain a snapshot of the applied rules.

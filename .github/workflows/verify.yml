@@ -18,6 +18,8 @@ jobs:
           cache: npm
           cache-dependency-path: dashboard/package-lock.json
       - run: go mod verify && go test ./... && go vet ./...
+      - name: Test comparison thresholds and report formats
+        run: go build -o "$RUNNER_TEMP/diffquay" . && python3 .github/test_compare.py "$RUNNER_TEMP/diffquay"
       - name: Check Go dependencies
         run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
       - name: Check dashboard dependencies
