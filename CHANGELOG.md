@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Added an offline `diff` command with optional strict structural checks, repeatable JSON Pointer exclusions and machine-readable output.
+
 ## [0.4.0](releases/v0.4.0.md) — 2027-01-01
 
 ### Added

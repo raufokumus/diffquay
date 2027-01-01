@@ -7,7 +7,7 @@
 
 **A local API testing toolkit for Go, HTTP and OpenAPI workflows.** Record a baseline, replay requests against another build and inspect changes in a browser or terminal. DiffQuay works with HTTP services written in any language.
 
-[**Download v0.4.0**](https://github.com/raufokumus/diffquay/releases/tag/v0.4.0) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [MIT](LICENSE) · [Quick start](#quick-start) · [CLI](#cli-reference) · [Contract checks](#contract-checks) · [Privacy](#privacy-and-limits) · [Development](#development)
+[**Download v0.4.0**](https://github.com/raufokumus/diffquay/releases/tag/v0.4.0) · [v0.5 roadmap](ROADMAP.md) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [MIT](LICENSE) · [Quick start](#quick-start) · [CLI](#cli-reference) · [Contract checks](#contract-checks) · [Privacy](#privacy-and-limits) · [Development](#development)
 
 ## Contract Explorer demo
 
@@ -90,6 +90,8 @@ Run `node demo.cjs` from the repository root in a separate terminal to start bot
 Examples use `./diffquay`. In PowerShell use `.\diffquay.exe` and `curl.exe`. Inside Compose, use `docker compose exec dashboard /app/diffquay --help`. Pass `--db /data/diffquay.db` to share the dashboard database with CLI commands that accept `--db`.
 
 ### Offline comparison
+
+Building from `main`? See [configurable comparisons](ROADMAP.md) for `diff --strict`, `--ignore` and `--json`.
 
 No running API is needed. The included fixtures deliberately produce two findings and exit with code 1.
 
