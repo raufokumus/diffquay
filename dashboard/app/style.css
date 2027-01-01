@@ -785,3 +785,47 @@ nav [aria-pressed="true"] {
     flex-basis: 100%;
   }
 }
+.rulePanel {
+  order: 10;
+  flex: 1 0 100%;
+  min-width: 0;
+  background: var(--surface);
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.rulePanel label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+}
+.rulePanel input[type="checkbox"] {
+  flex: none;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+  width: 17px;
+  height: 17px;
+  accent-color: var(--mint);
+  cursor: pointer;
+}
+.rulePanel textarea {
+  display: block;
+  margin-top: 8px;
+  width: 100%;
+  padding: 10px;
+  background: var(--bg);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  resize: vertical;
+  font: 13px/1.6 monospace;
+}
+.rulePanel p {
+  margin: 6px 0 16px;
+}
+.ruleSummary {
+  color: var(--violet);
+  white-space: pre-wrap;
+}

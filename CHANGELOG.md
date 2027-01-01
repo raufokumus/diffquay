@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added strict comparison and JSON Pointer exclusions to session replay, individual reports and the Traffic inspector. Reports retain a snapshot of the applied rules.
+
 - Added an offline `diff` command with optional strict structural checks, repeatable JSON Pointer exclusions and machine-readable output.
 
 ## [0.4.0](releases/v0.4.0.md) — 2027-01-01

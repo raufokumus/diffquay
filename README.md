@@ -142,6 +142,24 @@ The traffic inspector refreshes every two seconds and shows the latest 100 sessi
 
 </details>
 
+### Replay rules
+
+Available on `main` for v0.5 development. Rebuild both the CLI and dashboard or run `docker compose up --build -d --wait`. Use real recordings in **Traffic**. The simulated preview has fixed results.
+
+1. Set the replay target and choose a request or **Filtered GET**.
+2. Open **Rules**. Enable **Strict mode** to count added fields and array length changes. Enter one exact JSON Pointer per line under **Excluded paths**, for example `/meta/requestId` or `/items/0/debug`.
+3. Choose **Apply rules → Run replay**. **Reports** shows the rules used for that run. Excluded fields remain visible in the recorded and replayed shapes. Exclusion does not redact data. Avoid sensitive keys because paths are saved in SQLite.
+4. **Reset rules** restores the defaults. Changing the target or reloading clears active rules. Older reports use default settings.
+
+The dashboard accepts 32 distinct paths of up to 256 UTF-16 code units each. Use `~1` for a slash and `~0` for a tilde. Excluding an array index does not suppress a length change on its parent. Status changes and missing or unexpected bodies always count.
+
+```sh
+./diffquay replay --target http://localhost:4000 --strict --ignore /balance
+./diffquay report diffquay.db 1 http://localhost:4000 --strict --ignore /balance --ignore /name
+```
+
+Replace `1` with a recorded request ID. Session replay supports SQLite and JSONL. The report command saves one result and prints its ID. Write replay still requires an explicit method and fresh JSON.
+
 ## Contract checks
 
 DiffQuay reads self-contained **Swagger 2.0** and **OpenAPI 3.0.x** files in JSON or YAML. Internal references are supported. External references and OpenAPI 3.1 are unsupported.
@@ -261,7 +279,7 @@ go test ./...
 go vet ./...
 cd dashboard
 npm ci
-node --test batch.test.mjs store.test.mjs export.test.mjs privacy.test.mjs library.test.mjs
+node --test batch.test.mjs store.test.mjs export.test.mjs privacy.test.mjs library.test.mjs rules.test.mjs
 npm run build
 ```
 

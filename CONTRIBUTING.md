@@ -19,7 +19,7 @@ go test ./...
 go vet ./...
 cd dashboard
 npm ci
-node --test batch.test.mjs store.test.mjs export.test.mjs privacy.test.mjs library.test.mjs
+node --test batch.test.mjs store.test.mjs export.test.mjs privacy.test.mjs library.test.mjs rules.test.mjs
 npm run build
 ```
 

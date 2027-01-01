@@ -30,6 +30,7 @@ type sample struct {
 	Millis   int64           `json:"ms"`
 }
 type engine struct {
+	rules       policy
 	allowWrites bool
 	writeVerb   string
 	replacement []byte
@@ -184,7 +185,7 @@ func (e *engine) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Write(body)
 	fmt.Printf("%s  %3d  %6dms  %s %s\n", paint(os.Stdout, "36", "SAVED"), s.Status, s.Millis, s.verb(), clean(s.URI))
 }
-func changes(a, b sample) ([]string, error) {
+func (p policy) changes(a, b sample) ([]string, error) {
 	var diff []string
 	if a.Status != b.Status {
 		diff = append(diff, fmt.Sprintf("HTTP %d -> %d", a.Status, b.Status))
@@ -199,7 +200,7 @@ func changes(a, b sample) ([]string, error) {
 	if (len(a.Shape) == 0) != (len(b.Shape) == 0) {
 		diff = append(diff, "response body presence changed")
 	} else {
-		diff = append(diff, compare("$", x, y)...)
+		diff = append(diff, messages(p.findings("$", x, y))...)
 	}
 	return diff, nil
 }
@@ -227,7 +228,7 @@ func (e *engine) replay(in io.Reader, out io.Writer) int {
 		if err != nil {
 			return fail(fmt.Errorf("line %d: %w", line, err))
 		}
-		diff, err := changes(old, now)
+		diff, err := e.rules.changes(old, now)
 		if err != nil {
 			return fail(err)
 		}
@@ -267,6 +268,10 @@ func httpCommand(args []string) int {
 	var target, file, listen string
 	var id int64
 	var writes bool
+	var rules policy
+	if cmd == "replay" {
+		rules.bind(f)
+	}
 	if cmd != "history" {
 		f.StringVar(&target, "target", "", "local HTTP origin")
 		f.StringVar(&file, "file", "", "use JSONL instead of SQLite")
@@ -302,6 +307,7 @@ func httpCommand(args []string) int {
 		return fail(err)
 	}
 	if cmd == "replay" {
+		e.rules = rules
 		if file != "" {
 			in, err := os.Open(file)
 			if err != nil {

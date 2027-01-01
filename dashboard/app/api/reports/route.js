@@ -1,3 +1,4 @@
+import { defaults, ruleArgs, ruleError } from "../../rules.mjs";
 import { guard, localOrigin } from "../../guard.mjs";
 import { DatabaseSync } from "node:sqlite";
 import { execFile } from "node:child_process";
@@ -17,12 +18,15 @@ export async function POST(req) {
     method = "GET",
     body,
     confirm,
+    rules = defaults,
   } = (await req.json().catch(() => null)) || {};
   if (!Number.isSafeInteger(id) || id < 1 || !localOrigin(target))
     return send(
       { error: "Use http://localhost:PORT or http://127.0.0.1:PORT." },
       400,
     );
+  const invalid = ruleError(rules);
+  if (invalid) return send({ error: invalid }, 400);
   if (!existsSync(file()))
     return send({ error: "Recording database missing." }, 404);
   try {
@@ -47,6 +51,7 @@ export async function POST(req) {
           file(),
           String(id),
           target,
+          ...ruleArgs(rules),
           ...(write ? ["--write", method] : []),
         ],
         { timeout: 16000, windowsHide: true },

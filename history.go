@@ -30,6 +30,8 @@ func help() {
   replay   --target http://localhost:4000   Compare latest nonempty session
   replay   --target URL --session 3         Compare a selected session
 
+  --strict     Replay also checks added keys and array lengths
+  --ignore /path  Exclude a JSON Pointer subtree in replay or report (repeatable)
   --db PATH    SQLite history (default diffquay.db)
   --file PATH  Use JSONL instead for record or replay
   NO_COLOR     Disable terminal colors via environment

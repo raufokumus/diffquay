@@ -1,3 +1,5 @@
+import Rules from "./replay-rules";
+import { defaults } from "./rules.mjs";
 import BodyEditor, { confirmWrite } from "./body-editor";
 import { preview } from "./privacy.mjs";
 import { useState, useRef } from "react";
@@ -16,10 +18,22 @@ function describe(v) {
   return typeof v;
 }
 function Compare({ report: r }) {
+  const applied = r.rules ?? defaults;
   const before = describe(r.before.shape),
     after = describe(r.after.shape);
   const lines = [];
-  function align(a, b, indent = "", key = "", left = "", right = "") {
+  const excluded = new Set(applied.ignore);
+  function align(
+    a,
+    b,
+    indent = "",
+    key = "",
+    left = "",
+    right = "",
+    path = "",
+    ignored = false,
+  ) {
+    ignored ||= excluded.has(path);
     const obj = (x) => x !== null && typeof x === "object";
     const fmt = (x) => (x === undefined ? null : JSON.stringify(x));
     if (obj(a) && obj(b) && Array.isArray(a) === Array.isArray(b)) {
@@ -41,13 +55,15 @@ function Compare({ report: r }) {
           arr ? "" : JSON.stringify(k) + ": ",
           k === la ? "" : ",",
           k === lb ? "" : ",",
+          path + "/" + k.replaceAll("~", "~0").replaceAll("/", "~1"),
+          ignored,
         );
       lines.push([indent + close + left, indent + close + right]);
     } else
       lines.push([
         a === undefined ? "" : indent + key + fmt(a) + left,
         b === undefined ? "" : indent + key + fmt(b) + right,
-        fmt(a) !== fmt(b),
+        fmt(a) !== fmt(b) && !ignored,
       ]);
   }
   align(before, after);
@@ -60,6 +76,13 @@ function Compare({ report: r }) {
         <div className="grow" />
         <span>{r.target}</span>
       </section>
+      <p className="ruleSummary">
+        {applied.strict ? "Strict" : "Default"} comparison ·{" "}
+        {applied.ignore.length
+          ? "Excluded: " +
+            applied.ignore.map((x) => JSON.stringify(x)).join(", ")
+          : "No exclusions"}
+      </p>
       <section className="changes">
         {r.changes?.length ? (
           r.changes.map((s, i) => (
@@ -68,7 +91,7 @@ function Compare({ report: r }) {
             </code>
           ))
         ) : (
-          <b>No breaking changes detected</b>
+          <b>No changes under these rules</b>
         )}
       </section>
       <div className="pair">
@@ -90,14 +113,16 @@ function Compare({ report: r }) {
         ))}
       </div>
       <p>
-        Types only. Highlighted additions and array length differences are
-        informational.
+        Types only. Excluded fields remain visible. Only the findings above
+        count.
       </p>
     </div>
   );
 }
 export default function Replay({ selected, visible, sample }) {
   const [target, setTarget] = useState("http://localhost:4000"),
+    [rules, setRules] = useState(defaults),
+    [editing, setEditing] = useState(false),
     [list, setList] = useState([]),
     [report, show] = useState(null),
     [busy, setBusy] = useState(""),
@@ -164,6 +189,7 @@ export default function Replay({ selected, visible, sample }) {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             id: r.id,
+            rules,
             target,
             method: r.method || "GET",
             confirm: !!write,
@@ -201,7 +227,11 @@ export default function Replay({ selected, visible, sample }) {
               aria-label="Replay target"
               disabled={!!busy}
               value={target}
-              onChange={(e) => setTarget(e.target.value)}
+              onChange={(e) => {
+                setEditing(false);
+                setRules(defaults);
+                setTarget(e.target.value);
+              }}
             />
             <select
               aria-label="Replay scope"
@@ -212,12 +242,21 @@ export default function Replay({ selected, visible, sample }) {
               <option value="one">Selected #{selected?.id || "—"}</option>
               <option value="all">Filtered GET ({reads.length})</option>
             </select>
+            <Rules
+              open={editing}
+              toggle={setEditing}
+              key={target}
+              rules={rules}
+              change={setRules}
+              busy={!!busy}
+            />
           </>
         )}
         <button
           className="primary"
           disabled={
             !!busy ||
+            editing ||
             !selected ||
             (scope === "one" && selected.redacted) ||
             (write && !preview(raw)) ||
@@ -279,7 +318,7 @@ export default function Replay({ selected, visible, sample }) {
             {list.map((x) => (
               <option key={x.id} value={x.id}>
                 #{x.id} · {x.created} UTC · Request #{x.request_id} ·{" "}
-                {x.changed} changes
+                {x.changed} {x.changed === 1 ? "change" : "changes"}
               </option>
             ))}
           </select>

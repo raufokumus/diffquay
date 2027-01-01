@@ -18,11 +18,11 @@ On Windows build `diffquay.exe` and use `.\diffquay.exe`. The example exits with
 - Default comparison detects removed keys and changed types. `--strict` also flags added keys and array length changes. Both modes ignore scalar value changes and compare arrays by shared index.
 - Repeat `--ignore` with exact JSON Pointer paths. Use `/items/0/id` for a nested key, `~1` for a literal slash and `~0` for a tilde. There are no wildcards. Ignoring one index leaves its parent array's length check active. Ignore the array to suppress both.
 - `--json` emits a sorted changes array. Type and length findings include `before` and `after` strings. Exit codes are 0 for no findings, 1 for findings and 2 for invalid input. Errors go to stderr. Field names can be sensitive.
-- These flags apply only to offline comparisons. The v0.4.0 downloads predate this command.
+- The JSON output flag applies only to offline comparisons. The v0.4.0 downloads predate this command.
 
-## 2. Replay with the same rules — planned
+## 2. Replay with the same rules — implemented on main
 
-Pass comparison options through CLI session replay and individual reports. Store the active options alongside each new report. Existing reports should open with default settings. Keep HTTP status changes visible even when a JSON path is excluded.
+Use [replay rules](README.md#replay-rules) in the CLI or Traffic inspector. Each new report stores the rules used. Existing reports open with default settings. Status and body presence checks always run.
 
 ## 3. Dashboard presets — planned
 

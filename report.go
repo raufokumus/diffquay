@@ -4,15 +4,33 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"flag"
 	"fmt"
 	"os"
+	"sort"
 	"strconv"
+	"strings"
 )
 
+type ruleSnapshot struct {
+	Strict bool     `json:"strict"`
+	Ignore []string `json:"ignore"`
+}
+
+func (p policy) snapshot() ruleSnapshot {
+	paths := make([]string, 0, len(p.ignored))
+	for path := range p.ignored {
+		paths = append(paths, strings.TrimPrefix(path, "$"))
+	}
+	sort.Strings(paths)
+	return ruleSnapshot{p.strict, paths}
+}
+
 type report struct {
-	Before  sample   `json:"before"`
-	After   sample   `json:"after"`
-	Changes []string `json:"changes"`
+	Rules   ruleSnapshot `json:"rules"`
+	Before  sample       `json:"before"`
+	After   sample       `json:"after"`
+	Changes []string     `json:"changes"`
 }
 
 func saveReplay(db *sql.DB, id int64, e *engine) (int64, error) {
@@ -29,7 +47,8 @@ func saveReplay(db *sql.DB, id int64, e *engine) (int64, error) {
 	if err != nil {
 		return 0, err
 	}
-	r.Changes, err = changes(r.Before, r.After)
+	r.Rules = e.rules.snapshot()
+	r.Changes, err = e.rules.changes(r.Before, r.After)
 	if err != nil {
 		return 0, err
 	}
@@ -44,8 +63,8 @@ func saveReplay(db *sql.DB, id int64, e *engine) (int64, error) {
 	return result.LastInsertId()
 }
 func reportCommand(args []string) int {
-	if len(args) != 3 && !(len(args) == 5 && args[3] == "--write" && writeMethod(args[4])) {
-		return fail(errors.New("usage: diffquay report DB REQUEST_ID TARGET"))
+	if len(args) < 3 {
+		return fail(errors.New("usage: diffquay report DB REQUEST_ID TARGET [--strict] [--ignore /path] [--write METHOD]"))
 	}
 	id, err := strconv.ParseInt(args[1], 10, 64)
 	if err != nil || id < 1 {
@@ -55,8 +74,22 @@ func reportCommand(args []string) int {
 	if err != nil {
 		return fail(err)
 	}
-	if len(args) == 5 {
-		e.writeVerb = args[4]
+	flags := flag.NewFlagSet("report", flag.ContinueOnError)
+	e.rules.bind(flags)
+	flags.Func("write", "confirmed method", func(s string) error {
+		if !writeMethod(s) || e.writeVerb != "" {
+			return errors.New("expected one POST, PUT or PATCH")
+		}
+		e.writeVerb = s
+		return nil
+	})
+	if err := flags.Parse(args[3:]); err != nil {
+		return 2
+	}
+	if flags.NArg() != 0 {
+		return fail(errors.New("unexpected report arguments"))
+	}
+	if e.writeVerb != "" {
 		e.replacement, err = readPayload(os.Stdin)
 		if err != nil {
 			return fail(err)

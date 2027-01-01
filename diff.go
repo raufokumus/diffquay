@@ -97,16 +97,9 @@ func diffCommand(args []string, out, errOut io.Writer) int {
 	flags := flag.NewFlagSet("diff", flag.ContinueOnError)
 	flags.SetOutput(errOut)
 	flags.Usage = func() { fmt.Fprintln(errOut, "Usage: diffquay diff [options] BEFORE AFTER"); flags.PrintDefaults() }
-	p := policy{ignored: map[string]bool{}}
+	var p policy
 	machine := flags.Bool("json", false, "Emit structured JSON without scalar values")
-	flags.BoolVar(&p.strict, "strict", false, "Also detect added keys and array length changes")
-	flags.Func("ignore", "Skip a JSON Pointer subtree, e.g. /meta/id (repeatable)", func(s string) error {
-		if !strings.HasPrefix(s, "/") || strings.Contains(strings.NewReplacer("~0", "", "~1", "").Replace(s), "~") {
-			return fmt.Errorf("expected a JSON Pointer starting with / and using ~0 or ~1 escapes")
-		}
-		p.ignored["$"+s] = true
-		return nil
-	})
+	p.bind(flags)
 	if err := flags.Parse(args); err != nil {
 		if err == flag.ErrHelp {
 			return 0
@@ -157,4 +150,18 @@ func compareFiles(args []string, p policy, machine bool, out, errOut io.Writer) 
 		return 1
 	}
 	return 0
+}
+
+func (p *policy) bind(flags *flag.FlagSet) {
+	if p.ignored == nil {
+		p.ignored = map[string]bool{}
+	}
+	flags.BoolVar(&p.strict, "strict", false, "Also detect added keys and array length changes")
+	flags.Func("ignore", "Skip a JSON Pointer subtree, e.g. /meta/id (repeatable)", func(s string) error {
+		if !strings.HasPrefix(s, "/") || strings.Contains(strings.NewReplacer("~0", "", "~1", "").Replace(s), "~") {
+			return fmt.Errorf("expected a JSON Pointer starting with / and using ~0 or ~1 escapes")
+		}
+		p.ignored["$"+s] = true
+		return nil
+	})
 }
