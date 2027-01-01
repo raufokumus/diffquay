@@ -1,6 +1,6 @@
 # Changelog
 
-## [0.4.0](releases/v0.4.0.md) — Release candidate
+## [0.4.0](releases/v0.4.0.md) — 2027-01-01
 
 ### Added
 

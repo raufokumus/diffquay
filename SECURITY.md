@@ -8,7 +8,7 @@ Do not post findings, reproduction steps, credentials or recordings in public is
 
 ## Scope
 
-The current maintenance target is the v0.4 line, including the release candidate. Please indicate whether the issue also occurs on `main`. Older previews have no separate patch branch.
+The current maintenance target is the v0.4 line. Please indicate whether the issue also occurs on `main`. Older previews have no separate patch branch.
 
 ## Operating safely
 
