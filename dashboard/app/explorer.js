@@ -1,3 +1,5 @@
+import BatchResults from "./batch-results";
+import { execute, plan } from "./batch.mjs";
 import { useState, useRef } from "react";
 import { FileCode2, Upload, Play, Search } from "lucide-react";
 export default function Explorer() {
@@ -8,11 +10,15 @@ export default function Explorer() {
     [busy, wait] = useState(false),
     [error, fail] = useState(""),
     [target, origin] = useState("http://localhost:3000"),
-    [params, fill] = useState({}),
+    [values, fill] = useState({}),
+    [batch, report] = useState(null),
+    [running, run] = useState(false),
     [result, show] = useState(null);
+  const stop = useRef(false);
+  const params = values[op?.Path] || {};
   function select(x) {
     choose(x);
-    fill({});
+
     show(null);
     fail("");
   }
@@ -36,6 +42,8 @@ export default function Explorer() {
       if (!res.ok) throw Error(d.error || "Could not read the contract.");
       if (live) show(d);
       else {
+        fill({});
+        report(null);
         set({
           ...d,
           spec: body.spec || d.spec,
@@ -55,6 +63,40 @@ export default function Explorer() {
       .toLowerCase()
       .includes(query.toLowerCase()),
   );
+  const jobs = plan(filtered || [], values);
+  const pending = jobs.filter((x) => x.state === "Pending").length;
+  async function validateAll() {
+    stop.current = false;
+    wait(true);
+    run(true);
+    fail("");
+    show(null);
+    try {
+      await execute(
+        jobs,
+        async ({ op, params }) => {
+          const res = await fetch("/api/explore", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              spec: doc.spec,
+              path: op.Path,
+              target,
+              params,
+            }),
+          });
+          const data = await res.json();
+          if (!res.ok) throw Error(data.error || "Check failed");
+          return data;
+        },
+        (rows) => report({ rows, target }),
+        () => stop.current,
+      );
+    } finally {
+      wait(false);
+      run(false);
+    }
+  }
   return (
     <article className="explorer">
       <section>
@@ -111,6 +153,53 @@ export default function Explorer() {
               {doc.operations.length === 1 ? "operation" : "operations"}
             </b>
           </section>
+          <div className="batchControl">
+            <section>
+              <label>
+                Local API origin
+                <input
+                  aria-label="Local API origin"
+                  value={target}
+                  disabled={busy}
+                  onChange={(e) => {
+                    origin(e.target.value);
+                    show(null);
+                    report(null);
+                  }}
+                />
+              </label>
+              <div className="grow" />
+              {running ? (
+                <button onClick={() => (stop.current = true)}>
+                  Stop after current
+                </button>
+              ) : (
+                <button
+                  className="primary"
+                  disabled={busy || !pending || !target}
+                  onClick={validateAll}
+                >
+                  <Play />
+                  Validate {query ? "filtered" : "all"} ({pending})
+                </button>
+              )}
+            </section>
+            <p>
+              {jobs.length} in scope · {pending} GET ready ·{" "}
+              {jobs.length - pending} skipped. Only local GET requests with all
+              path values run.
+            </p>
+          </div>
+          {batch && (
+            <BatchResults
+              batch={batch}
+              running={running}
+              inspect={(x, r) => {
+                select(x);
+                show(r || null);
+              }}
+            />
+          )}
           <div className="catalog">
             <div>
               <section className="search">
@@ -119,7 +208,11 @@ export default function Explorer() {
                   aria-label="Search operations"
                   placeholder="Search method or path"
                   value={query}
-                  onChange={(e) => search(e.target.value)}
+                  disabled={busy}
+                  onChange={(e) => {
+                    search(e.target.value);
+                    report(null);
+                  }}
                 />
               </section>
               <div className="scroll">
@@ -157,18 +250,6 @@ export default function Explorer() {
                       submit(null, true);
                     }}
                   >
-                    <label>
-                      Local API origin
-                      <input
-                        required
-                        disabled={busy}
-                        value={target}
-                        onChange={(e) => {
-                          origin(e.target.value);
-                          show(null);
-                        }}
-                      />
-                    </label>
                     {op.Params.map((k) => (
                       <label key={k}>
                         Path parameter · {k}
@@ -177,13 +258,17 @@ export default function Explorer() {
                           disabled={busy}
                           value={Object.hasOwn(params, k) ? params[k] : ""}
                           onChange={(e) => {
-                            fill({ ...params, [k]: e.target.value });
+                            fill({
+                              ...values,
+                              [op.Path]: { ...params, [k]: e.target.value },
+                            });
+                            report(null);
                             show(null);
                           }}
                         />
                       </label>
                     ))}
-                    <button className="primary" disabled={busy}>
+                    <button className="primary" disabled={busy || !target}>
                       <Play />
                       {busy ? "Working…" : "Validate response"}
                     </button>

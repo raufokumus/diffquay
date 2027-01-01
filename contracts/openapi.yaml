@@ -10,6 +10,31 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/User"
+  /api/version:
+    get:
+      summary: Check API version
+      responses:
+        "200":
+          description: Release information
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [version]
+                properties:
+                  version: {type: string}
+  /api/users/{id}/profile:
+    get:
+      summary: Find a user by ID
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        "200":
+          description: User profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
 components:
   schemas:
     User:
@@ -17,3 +42,4 @@ components:
       properties:
         name: {type: string}
         balance: {type: number}
+

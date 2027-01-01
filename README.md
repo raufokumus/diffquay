@@ -35,6 +35,19 @@ To try both outcomes, start `node demo.cjs`, select **Load example** and validat
 
 The explorer checks documented status codes, content type, empty responses and JSON schemas. Non-JSON bodies or missing schemas are marked unverified. It does not validate response headers beyond Content-Type or use server base paths, auth or query parameters. Only GET can be executed. Files and live results are session-only. Response values are inspected locally without storage. Previously captured shapes cannot reproduce full validation.
 
+### Batch validation
+
+![Compatibility and coverage across three operations](dashboard/score.png)
+
+Choose **Validate all** to run eligible GET operations sequentially. Searching by method, path or summary narrows the batch to **Validate filtered**. The button count is the number of requests ready to send. Select a skipped path and supply its path values to include it on the next run. **Stop after current** keeps completed results. Select a result to inspect details.
+
+- Compatibility = matches / (matches + mismatches). A dash means no conclusive results.
+- Coverage = (matches + mismatches) / all operations in the current scope.
+- Missing path values, non-GET methods, network errors, unverified responses and cancellations reduce coverage without affecting compatibility. Undocumented HTTP status codes count as mismatches. Each operation has equal weight.
+- Results stay in memory. Changing the contract, filter, origin or path inputs clears the batch. A single response check does not update a previous batch.
+
+For a mixed result, load the example against port 4000. Without an ID, two requests run and one is skipped. Expect 50% compatibility and 66.7% coverage. Enter 42 for the skipped operation and run all three for 33.3% compatibility and 100% coverage.
+
 ## Run the demo
 
 Use Go 1.22.5+ and Node.js 24. Start at the repository root in PowerShell.
@@ -89,5 +102,6 @@ Keep the dashboard on loopback. There is no login. Use trusted local test servic
 ## Verification
 
 Run `go test ./...` and `go vet ./...` at the root. Run `npm ci` and `npm run build` in dashboard. GitHub Actions repeats these checks on pushes and pull requests. Version tags also produce a Windows x64 CLI artifact.
+
 
 
