@@ -42,3 +42,7 @@ Reviewed the release candidate at `4243624` and the documentation and CI changes
 - Confirm the draft points to the intended source revision and that redistributed binaries carry applicable license notices. Compare the downloaded archives against `SHA256SUMS`.
 - When the repository becomes public, enable [private vulnerability reporting](https://docs.github.com/en/code-security/how-tos/report-and-fix-vulnerabilities/configure-vulnerability-reporting/configure-for-a-repository) and verify the contact path in [SECURITY.md](SECURITY.md).
 - Keep the application local even if the source becomes public.
+
+### Dependency follow-up
+
+The Linux scan flagged [GO-2026-5024](https://pkg.go.dev/vuln/GO-2026-5024) at module level in `golang.org/x/sys` v0.22.0. Neither the affected Windows package nor the vulnerable function appeared in the Linux call graph. The Windows source scan reported no findings. Updated the indirect dependency to v0.44.0 and included the MIT license with each CLI archive.

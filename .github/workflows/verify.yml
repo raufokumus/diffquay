@@ -52,10 +52,10 @@ jobs:
           grep -Fxq "$(printf '\tbuild\tGOARCH=%s' "$GOARCH")" metadata
           if [[ $TARGET == linux-amd64 ]]; then ./diffquay spec contracts/openapi.yaml; fi
           if [[ $GOOS == windows ]]; then
-            zip "diffquay-$TARGET.zip" "$bin"
+            zip "diffquay-$TARGET.zip" "$bin" LICENSE
             unzip -t "diffquay-$TARGET.zip"
           else
-            tar czf "diffquay-$TARGET.tar.gz" "$bin"
+            tar czf "diffquay-$TARGET.tar.gz" "$bin" LICENSE
             tar tzf "diffquay-$TARGET.tar.gz"
           fi
       - uses: actions/upload-artifact@v4
@@ -82,6 +82,7 @@ jobs:
           path: dist
       - name: Verify archives and create an unpublished draft
         env:
+          MESSAGE: ${{ github.event.head_commit.message }}
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
@@ -92,8 +93,15 @@ jobs:
           (cd dist && sha256sum diffquay-windows-amd64.zip diffquay-{linux,darwin}-{amd64,arm64}.tar.gz > SHA256SUMS && sha256sum -c SHA256SUMS)
           existing=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases" --jq '.[].tag_name')
           if grep -Fxq "$version" <<< "$existing"; then
-            echo "Release already exists. Leaving it unchanged."
-            exit 0
+            # Require explicit opt-in and the exact previous draft commit.
+            previous=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases" --jq ".[] | select(.draft and .tag_name == \"$version\") | .target_commitish")
+            if [[ ! $previous =~ ^[0-9a-f]{40}$ || $MESSAGE != "[draft release] refresh $previous" ]]; then
+              echo "Existing release left unchanged."
+              exit 0
+            fi
+            gh release upload "$version" dist/* --clobber
+            gh release edit "$version" --draft --target "$GITHUB_SHA" --notes-file "$notes"
+          else
+            gh release create "$version" dist/* --draft --target "$GITHUB_SHA" --title "DiffQuay $version" --notes-file "$notes"
           fi
-          gh release create "$version" dist/* --draft --target "$GITHUB_SHA" --title "DiffQuay $version" --notes-file "$notes"
           gh api --paginate "repos/$GITHUB_REPOSITORY/releases" --jq '.[] | select(.draft) | [.tag_name, .target_commitish, (.assets | length)] | @tsv' | grep -Fx "$(printf '%s\t%s\t6' "$version" "$GITHUB_SHA")"
