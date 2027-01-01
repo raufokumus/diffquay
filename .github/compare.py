@@ -13,10 +13,12 @@ def compare(binary, baseline, candidate, profile, limit):
         return {**error, "limit": None}, 2
     limit = int(limit)
     try:
+        # Windows TEMP may use a short (8.3) alias for the working directory.
+        root = Path.cwd().resolve(strict=True)
         paths = []
         for value in (profile, baseline, candidate):
             path = Path(value).resolve(strict=True)
-            if not path.is_relative_to(Path.cwd()) or not path.is_file():
+            if not path.is_relative_to(root) or not path.is_file():
                 return error, 2
             paths.append(str(path))
         result = subprocess.run(
