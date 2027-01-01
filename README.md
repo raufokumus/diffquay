@@ -7,7 +7,7 @@
 
 **A local API testing toolkit for Go, HTTP and OpenAPI workflows.** Record a baseline, replay requests against another build and inspect changes in a browser or terminal. DiffQuay works with HTTP services written in any language.
 
-**v0.4.0 preview** · [Quick start](#quick-start) · [CLI](#cli-reference) · [Contract checks](#contract-checks) · [Privacy](#privacy-and-limits) · [Development](#development)
+[**v0.4.0 preview**](releases/v0.4.0.md) · [Changelog](CHANGELOG.md) · [Quick start](#quick-start) · [CLI](#cli-reference) · [Contract checks](#contract-checks) · [Privacy](#privacy-and-limits) · [Development](#development)
 
 ## What does it catch?
 
@@ -257,4 +257,4 @@ node --test batch.test.mjs store.test.mjs export.test.mjs privacy.test.mjs libra
 npm run build
 ```
 
-[GitHub Actions](.github/workflows/verify.yml) also runs dependency scans. Version tags trigger a Windows x64 CLI artifact. See the [brand kit](brand/) for logos and repository artwork.
+[GitHub Actions](.github/workflows/verify.yml) also runs dependency scans. Version tags build CLI archives for Windows x64, Linux x64 and ARM64, and macOS Intel and Apple silicon. To prepare a draft, align the dashboard version and lockfile, add `releases/vX.Y.Z.md` and prefix the final commit message pushed to `main` with `[draft release]`. After verification and packaging, Actions creates an unpublished GitHub Release with five archives and `SHA256SUMS`. Existing releases are left unchanged. See the [brand kit](brand/) for logos and repository artwork.

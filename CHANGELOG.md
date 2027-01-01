@@ -1,0 +1,28 @@
+# Changelog
+
+## [0.4.0](releases/v0.4.0.md) — Release candidate
+
+### Added
+
+- Explore OpenAPI contracts, save revisions in SQLite and validate live local responses against a selected operation.
+- Run filtered GET checks in batches. Track compatibility and coverage separately, inspect historical results and export offline HTML or PDF reports.
+- Compare contracts in the CLI and check proposed changes in GitHub pull requests.
+- Send individual POST, PUT and PATCH requests with confirmation in the dashboard.
+- Start the dashboard and two demo services with Docker Compose.
+- Package the CLI for Windows x64, Linux x64 and ARM64, and Intel and Apple silicon Macs. Draft releases include SHA-256 checksums.
+
+### Changed
+
+- Mask sensitive request and response data in previews and restrict replay to the recorded method.
+- Apply consistent local request checks across dashboard routes. See the [security review](REVIEW.md) for limitations.
+- Build with Go 1.26 and update the OpenAPI parser and text dependencies.
+
+## [0.3.0](https://github.com/raufokumus/diffquay/compare/v0.2.0...v0.3.0) — 2027-01-01
+
+- Added a Next.js traffic inspector, sample mode and side-by-side response comparisons.
+- Saved replay snapshots and change reports for individual requests.
+- Added Go and dashboard CI checks and Windows packaging for version tags.
+
+## [0.2.0](https://github.com/raufokumus/diffquay/tree/v0.2.0) — 2027-01-01
+
+- Introduced HTTP recording and replay with persistent SQLite history.
