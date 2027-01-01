@@ -121,6 +121,41 @@ Available on the v0.6 development branch (`main`). Rebuild the dashboard and CLI
 
 Deleting a suite removes its run history and keeps the original recordings and individual replay reports. The 30-run window limits the view only.
 
+### Portable suites
+
+In **Suites**, choose a group and select **Export JSON**. On another installation, select **Import JSON**, inspect the paths, choose a unique name and enter a local target. Saving creates a new suite and a Traffic session with fresh IDs. No requests are sent until you run the suite. Imported recordings use zero as a placeholder for unavailable original timing.
+
+The [example file](testdata/ci/store.suite.json) uses `diffquay.suite` version 1. It contains 1–20 GET requests, expected statuses, structural response shapes and comparison rules. Omit `shape` for no body. Use `"shape": null` for JSON null. Scalar values become type placeholders. Files are limited to 1 MiB and 64 levels of shape nesting. Targets, response time limits, history, schedules and webhook destinations stay local. Review paths, names and field keys before sharing.
+
+From the repository root, build the CLI and start the demo with `node demo.cjs`. In another terminal run
+
+```sh
+cd dashboard
+node app/suite-runner.mjs run --bundle ../testdata/ci/store.suite.json --target http://127.0.0.1:4000 --limit 5000
+```
+
+Bundle runs use a temporary database removed after execution. They do not use your saved history. Use either `--suite` or `--bundle`.
+
+### DiffQuay GitHub Action
+
+The [composite action](action.yml) builds the CLI and runs a bundle on a Linux runner. Check out your repository and start your test API on the runner before this step. The [working example](.github/workflows/suite.yml) uses the bundled demo API.
+
+```yaml
+- uses: raufokumus/diffquay@main
+  id: regression
+  with:
+    bundle: tests/store.suite.json
+    target: http://127.0.0.1:4000
+    limit-ms: '5000'
+- uses: actions/upload-artifact@v4
+  if: always() && steps.regression.outputs.results != ''
+  with:
+    name: regression-results
+    path: ${{ steps.regression.outputs.results }}
+```
+
+Use a reviewed commit SHA in place of `main` for reproducible builds. The action sets up Node 24 and Go, writes a step summary and exposes `results` and `exit-code`. A failed check fails the step. Completed runs include `summary.json` and `junit.xml`. Invalid inputs may produce only an error summary. Use a disposable local API with trusted fixtures. Even GET requests can have side effects.
+
 ### Schedule a suite
 
 Open **Suites → Automation**, set an interval of 1–10080 minutes and optionally a response time limit. Select **Save automation**. The first run is due after one interval. Set the interval to 0 to disable scheduling. Saving restarts the countdown. Each run sends real GET requests to the stored target even with the browser closed.

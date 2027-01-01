@@ -168,4 +168,18 @@ test("portable rules agree across offline diff, legacy SQLite replay and saved r
   assert.equal(pass.status, "passed");
   await assert.rejects(invoke(["--limit", "-2"]), (e) => e.code === 2);
   assert.equal(hits, 5);
+  const bundlePath = join(dir, "store suite.json");
+  const { bundle } = await suites(db, { action: "export", id: suite });
+  writeFileSync(bundlePath, JSON.stringify(bundle));
+  const portable = await promisify(execFile)(
+    process.execPath,
+    [...args.slice(0, 4), "--bundle", bundlePath],
+    { env: { ...env, DIFFQUAY_DB: join(dir, "missing.db") }, timeout: 25000 },
+  );
+  assert.equal(JSON.parse(portable.stdout).status, "passed");
+  assert.equal(hits, 6);
+  assert.equal(
+    db.prepare("SELECT count(*) AS n FROM regression_runs").get().n,
+    2,
+  );
 });

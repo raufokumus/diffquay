@@ -5,7 +5,7 @@ import { runReport } from "../../run-report.mjs";
 import { suites } from "../../suite-store.mjs";
 
 export async function POST(req) {
-  const blocked = guard(req, 65536);
+  const blocked = guard(req, 1024 * 1024 + 4096);
   if (blocked) return blocked;
   const input = await req.json().catch(() => null);
   const file = resolve(process.env.DIFFQUAY_DB || "../diffquay.db");

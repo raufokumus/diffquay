@@ -1,0 +1,10 @@
+{
+  "kind": "diffquay.suite",
+  "version": 1,
+  "name": "Store smoke tests",
+  "rules": { "strict": true, "ignore": [] },
+  "requests": [
+    { "method": "GET", "uri": "/api/version", "status": 200, "shape": { "version": "" } },
+    { "method": "GET", "uri": "/api/users", "status": 200, "shape": { "full_name": "", "balance": "" } }
+  ]
+}

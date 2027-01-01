@@ -1,5 +1,14 @@
+import { tmpdir } from "node:os";
+import { maxBytes, parseSuite } from "./suite-format.mjs";
 import { DatabaseSync } from "node:sqlite";
-import { existsSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  writeFileSync,
+  statSync,
+  readFileSync,
+  mkdtempSync,
+  rmSync,
+} from "node:fs";
 import { resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { setTimeout as wait } from "node:timers/promises";
@@ -8,7 +17,7 @@ import { runReport } from "./run-report.mjs";
 import { initAutomation } from "./automation.mjs";
 import { outcome } from "./suite-metrics.mjs";
 
-const file = resolve(process.env.DIFFQUAY_DB || "../diffquay.db");
+let file = resolve(process.env.DIFFQUAY_DB || "../diffquay.db");
 const replay = (...args) => runReport(file, ...args);
 
 function junit({ summary: s, results }) {
@@ -76,29 +85,48 @@ async function main() {
       await wait(15000);
     }
   }
-  if (cmd !== "run" || !existsSync(file)) throw Error();
+  if (cmd !== "run") throw Error();
   const { values: v } = parseArgs({
     args,
     options: {
       suite: { type: "string" },
+      bundle: { type: "string" },
       target: { type: "string" },
       limit: { type: "string" },
       junit: { type: "string" },
     },
   });
   if (
-    !/^[1-9]\d*$/.test(v.suite) ||
+    (v.bundle !== undefined
+      ? !v.bundle || v.suite !== undefined
+      : !/^[1-9]\d*$/.test(v.suite) || !existsSync(file)) ||
     !v.target ||
     (v.limit !== undefined && !/^\d+$/.test(v.limit))
   )
     throw Error();
-  const db = new DatabaseSync(file);
+  let dir, db;
   try {
+    let id = Number(v.suite);
+    if (v.bundle) {
+      if (!statSync(v.bundle).isFile() || statSync(v.bundle).size > maxBytes)
+        throw Error();
+      const bundle = parseSuite(readFileSync(v.bundle, "utf8"));
+      dir = mkdtempSync(resolve(tmpdir(), "diffquay-suite-"));
+      file = resolve(dir, "suite.db");
+      db = new DatabaseSync(file);
+      const imported = await suites(db, {
+        action: "import",
+        target: v.target,
+        bundle,
+      });
+      if (imported.error) throw Error();
+      id = imported.id;
+    } else db = new DatabaseSync(file);
     const result = await suites(
       db,
       {
         action: "run",
-        id: Number(v.suite),
+        id,
         target: v.target,
         limit: v.limit === undefined ? null : Number(v.limit),
       },
@@ -116,7 +144,8 @@ async function main() {
     );
     return { passed: 0, failed: 1, error: 2 }[result.summary.status];
   } finally {
-    db.close();
+    db?.close();
+    if (dir) rmSync(dir, { recursive: true, force: true });
   }
 }
 main()
@@ -125,7 +154,7 @@ main()
   })
   .catch(() => {
     console.error(
-      "Check DIFFQUAY_DB, executable and output path. Usage: node app/suite-runner.mjs run --suite ID --target ORIGIN [--limit MS] [--junit NEW_FILE] | worker",
+      "Check DIFFQUAY_DB, executable and output path. Usage: node app/suite-runner.mjs run (--suite ID | --bundle FILE) --target ORIGIN [--limit MS] [--junit NEW_FILE] | worker",
     );
     process.exitCode = 2;
   });

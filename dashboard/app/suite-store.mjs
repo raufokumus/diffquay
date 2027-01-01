@@ -1,4 +1,5 @@
 import { validLimit } from "./suite-metrics.mjs";
+import { importSuite, exportSuite } from "./suite-transfer.mjs";
 import { localOrigin } from "./guard.mjs";
 import { ruleError } from "./rules.mjs";
 
@@ -17,6 +18,7 @@ export async function suites(db, input, replay, source = "manual") {
  CREATE TABLE IF NOT EXISTS regression_runs(id INTEGER PRIMARY KEY AUTOINCREMENT,suite INTEGER,created TEXT DEFAULT CURRENT_TIMESTAMP,results TEXT);
  CREATE INDEX IF NOT EXISTS regression_history ON regression_runs(suite,id);`);
   const { action, id, name, target, ids, rules } = input || {};
+  if (action === "import") return importSuite(db, input.bundle, target);
   const hasRequests = db
     .prepare(
       "SELECT 1 FROM sqlite_master WHERE type='table' AND name='requests'",
@@ -81,6 +83,15 @@ export async function suites(db, input, replay, source = "manual") {
     .prepare("SELECT * FROM regression_suites WHERE id=?")
     .get(id);
   if (!suite) return bad("Suite unavailable.", 404);
+  if (action === "export") {
+    try {
+      return { bundle: exportSuite(db, suite) };
+    } catch {
+      return bad(
+        "Cannot export. Check for missing or masked recordings, unsupported paths or a suite over 1 MiB.",
+      );
+    }
+  }
   if (action === "history")
     return {
       runs: db

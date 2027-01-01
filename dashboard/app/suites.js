@@ -1,3 +1,4 @@
+import SuiteFiles from "./suite-files";
 import Automation from "./suite-automation";
 import Charts from "./suite-charts";
 import { slow, outcome, validLimit } from "./suite-metrics.mjs";
@@ -74,28 +75,30 @@ export default function Suites() {
         <p role="status">Loading recordings…</p>
       ) : (
         <>
-          {data.list.length > 0 && (
-            <section className="source">
-              <label htmlFor="suite">Suite</label>
-              <select
-                id="suite"
-                value={suite?.id || 0}
-                onChange={(e) => select(+e.target.value)}
-              >
-                <option value="0">New suite</option>
-                {data.list.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name} · {s.members.length} GET
-                  </option>
-                ))}
-              </select>
-            </section>
-          )}
-          {suite ? (
-            <Suite key={suite.id} suite={suite} reload={reload} />
-          ) : (
-            <Builder records={data.records} reload={reload} />
-          )}
+          <SuiteFiles suite={suite} request={request} reload={reload}>
+            {data.list.length > 0 && (
+              <section className="source">
+                <label htmlFor="suite">Suite</label>
+                <select
+                  id="suite"
+                  value={suite?.id || 0}
+                  onChange={(e) => select(+e.target.value)}
+                >
+                  <option value="0">New suite</option>
+                  {data.list.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name} · {s.members.length} GET
+                    </option>
+                  ))}
+                </select>
+              </section>
+            )}
+            {suite ? (
+              <Suite key={suite.id} suite={suite} reload={reload} />
+            ) : (
+              <Builder records={data.records} reload={reload} />
+            )}
+          </SuiteFiles>
         </>
       )}
     </article>

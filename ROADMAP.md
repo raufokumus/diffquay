@@ -7,6 +7,7 @@
 3. **Available on main** — Group saved GET recordings in [Suites](README.md#regression-suites), review the target and replay sequentially.
 4. **Available on main** — Save results in SQLite and compare any two of the latest 30 runs.
 5. **Available on main** — [Schedule suites](README.md#schedule-a-suite), deliver webhook summaries and run saved groups in CI with JUnit output.
+6. **Available on main** — [Share JSON suites](README.md#portable-suites) and run them in other repositories using the [GitHub Action](action.yml).
 
 ### Try a batch from a source build
 

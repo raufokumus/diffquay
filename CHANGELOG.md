@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Export and import GET suites as JSON, run bundles without a persistent database and integrate checks with the DiffQuay composite GitHub Action.
+
 - Schedule GET suites in a background worker, send opt-in summary webhooks and run saved suites in CI with JSON and JUnit output.
 
 - Track pass rate, mean and P95 latency, set per-run response time limits and export suite comparisons to standalone HTML or PDF.
