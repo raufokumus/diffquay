@@ -7,7 +7,13 @@
 
 **A local API testing toolkit for Go, HTTP and OpenAPI workflows.** Record a baseline, replay requests against another build and inspect changes in a browser or terminal. DiffQuay works with HTTP services written in any language.
 
-[**v0.4.0 preview**](releases/v0.4.0.md) · [Changelog](CHANGELOG.md) · [Quick start](#quick-start) · [CLI](#cli-reference) · [Contract checks](#contract-checks) · [Privacy](#privacy-and-limits) · [Development](#development)
+[**v0.4.0 preview**](releases/v0.4.0.md) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [MIT](LICENSE) · [Quick start](#quick-start) · [CLI](#cli-reference) · [Contract checks](#contract-checks) · [Privacy](#privacy-and-limits) · [Development](#development)
+
+## Contract Explorer demo
+
+![Load a sample contract, validate two local GET responses and open the saved run](dashboard/demo.gif)
+
+One of two responses matches. The other returns a string for `balance`. Four operations are skipped, so compatibility is **50%** and coverage is **33.3%**. [Run the same example](#quick-start) using the bundled demo ports.
 
 ## What does it catch?
 
