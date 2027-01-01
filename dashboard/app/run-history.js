@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { ChevronLeft, ChevronRight, RefreshCw } from "lucide-react";
+import Downloads from "./downloads";
 import BatchResults from "./batch-results";
 const percent = (n) => (n == null ? "—" : n + "%");
 function Trend({ runs, active, pick, metric, label }) {
@@ -203,6 +204,7 @@ export default function RunHistory({ initial }) {
               <ChevronRight />
             </button>
           </section>
+          <Downloads id={active.id} />
           <BatchResults
             batch={{ rows, target: group.target }}
             inspect={(op, response) => inspect({ op, response })}
