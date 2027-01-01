@@ -15,7 +15,7 @@ func TestExplorer(t *testing.T) {
 		t.Fatal(err)
 	}
 	ops := discover(doc)
-	if len(ops) != 3 || ops[0].Method != "GET" {
+	if len(ops) != 6 || ops[0].Method != "GET" {
 		t.Fatal(ops)
 	}
 	for _, test := range []struct {
@@ -84,4 +84,3 @@ paths:
 		t.Fatal(v, err)
 	}
 }
-

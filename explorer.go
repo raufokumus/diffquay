@@ -17,8 +17,9 @@ import (
 )
 
 type query struct {
-	Spec, Path, Target string
-	Params             map[string]string
+	Spec, Path, Target, Method, Body string
+	Confirm                          bool
+	Params                           map[string]string
 }
 type endpoint struct {
 	Path, Method, Summary string
@@ -59,8 +60,11 @@ func discover(doc *o.T) []endpoint {
 func probe(doc *o.T, q query) (verdict, error) {
 	v := verdict{Issues: []string{}}
 	item := doc.Paths.Value(q.Path)
-	if item == nil || item.Get == nil {
-		return v, errors.New("Select a GET operation")
+	if q.Method == "" {
+		q.Method = "GET"
+	}
+	if item == nil || item.Operations()[q.Method] == nil || q.Method != "GET" && (!writeMethod(q.Method) || !q.Confirm) {
+		return v, errors.New("Invalid operation or unconfirmed write")
 	}
 	e, err := newEngine(q.Target)
 	if err != nil {
@@ -77,11 +81,33 @@ func probe(doc *o.T, q query) (verdict, error) {
 	if invalid || !validURI(uri) {
 		return v, errors.New("Check the path parameters")
 	}
-	req, err := http.NewRequest("GET", e.target+uri, nil)
+	op := item.Operations()[q.Method]
+	if writeMethod(q.Method) {
+		if len(q.Body) > limit || !json.Valid([]byte(q.Body)) {
+			return v, errors.New("Expected JSON")
+		}
+		if op.RequestBody != nil {
+			media := op.RequestBody.Value.Content.Get("application/json")
+			if media == nil {
+				return v, errors.New("Expected application/json contract")
+			}
+			var value any
+			if json.Unmarshal([]byte(q.Body), &value) != nil || media.Schema != nil && media.Schema.Value.VisitJSON(value, o.VisitAsRequest()) != nil {
+				return v, errors.New("Request body does not match the JSON schema")
+			}
+		}
+	}
+	if q.Method == "GET" {
+		q.Body = ""
+	}
+	req, err := http.NewRequest(q.Method, e.target+uri, strings.NewReader(q.Body))
 	if err != nil {
 		return v, errors.New("Invalid path")
 	}
 	req.Header.Set("Accept", "application/json")
+	if writeMethod(q.Method) {
+		req.Header.Set("Content-Type", "application/json")
+	}
 	start := time.Now()
 	res, err := e.client.Do(req)
 	if err != nil {
@@ -94,9 +120,9 @@ func probe(doc *o.T, q query) (verdict, error) {
 	}
 	v.Status = res.StatusCode
 	v.Millis = time.Since(start).Milliseconds()
-	r := item.Get.Responses.Status(v.Status)
+	r := op.Responses.Status(v.Status)
 	if r == nil {
-		r = item.Get.Responses.Default()
+		r = op.Responses.Default()
 	}
 	if r == nil {
 		v.Issues = append(v.Issues, "Undocumented HTTP status")
@@ -137,7 +163,7 @@ func probe(doc *o.T, q query) (verdict, error) {
 			if errors.As(issue, &field) {
 				msg = "$"
 				for _, k := range field.JSONPointer() {
-					msg += "/" + k
+					msg += "/" + safeKey(k)
 				}
 				msg += " · " + field.SchemaField
 				if field.SchemaField == "type" {

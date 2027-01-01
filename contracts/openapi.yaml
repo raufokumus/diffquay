@@ -10,6 +10,51 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/User"
+    post:
+      summary: Simulated post without storing changes
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        "200":
+          description: Demo user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+    put:
+      summary: Simulated put without storing changes
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        "200":
+          description: Demo user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+    patch:
+      summary: Simulated patch without storing changes
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        "200":
+          description: Demo user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
   /api/version:
     get:
       summary: Check API version
@@ -42,4 +87,3 @@ components:
       properties:
         name: {type: string}
         balance: {type: number}
-

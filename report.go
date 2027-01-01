@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
 	"strconv"
 )
 
@@ -24,7 +25,7 @@ func saveReplay(db *sql.DB, id int64, e *engine) (int64, error) {
 		return 0, errors.New("invalid recording")
 	}
 	var err error
-	r.After, _, err = e.fetch(r.Before.URI)
+	r.After, _, err = e.repeat(r.Before)
 	if err != nil {
 		return 0, err
 	}
@@ -43,7 +44,7 @@ func saveReplay(db *sql.DB, id int64, e *engine) (int64, error) {
 	return result.LastInsertId()
 }
 func reportCommand(args []string) int {
-	if len(args) != 3 {
+	if len(args) != 3 && !(len(args) == 5 && args[3] == "--write" && writeMethod(args[4])) {
 		return fail(errors.New("usage: diffquay report DB REQUEST_ID TARGET"))
 	}
 	id, err := strconv.ParseInt(args[1], 10, 64)
@@ -53,6 +54,13 @@ func reportCommand(args []string) int {
 	e, err := newEngine(args[2])
 	if err != nil {
 		return fail(err)
+	}
+	if len(args) == 5 {
+		e.writeVerb = args[4]
+		e.replacement, err = readPayload(os.Stdin)
+		if err != nil {
+			return fail(err)
+		}
 	}
 	db, err := openStore(args[0])
 	if err != nil {

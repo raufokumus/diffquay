@@ -2,11 +2,13 @@ package main
 
 import (
 	"bufio"
+	"bytes"
 	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
 	"io"
+	"mime"
 	"net"
 	"net/http"
 	"net/url"
@@ -19,16 +21,22 @@ import (
 const limit = 2 << 20
 
 type sample struct {
-	URI    string          `json:"uri"`
-	Status int             `json:"status"`
-	Shape  json.RawMessage `json:"shape,omitempty"`
-	Millis int64           `json:"ms"`
+	Method   string          `json:"method,omitempty"`
+	Request  json.RawMessage `json:"request,omitempty"`
+	Redacted bool            `json:"redacted,omitempty"`
+	URI      string          `json:"uri"`
+	Status   int             `json:"status"`
+	Shape    json.RawMessage `json:"shape,omitempty"`
+	Millis   int64           `json:"ms"`
 }
 type engine struct {
-	target string
-	client *http.Client
-	out    io.Writer
-	mu     sync.Mutex
+	allowWrites bool
+	writeVerb   string
+	replacement []byte
+	target      string
+	client      *http.Client
+	out         io.Writer
+	mu          sync.Mutex
 }
 
 func local(addr string) bool {
@@ -53,9 +61,22 @@ func newEngine(target string) (*engine, error) {
 func shape(v any) any {
 	switch x := v.(type) {
 	case map[string]any:
+		out := map[string]any{}
 		for k, val := range x {
-			x[k] = shape(val)
+			if safeKey(k) != k {
+				out["[redacted]"] = "[redacted]"
+				continue
+			}
+			if sensitive.MatchString(k) {
+				switch val.(type) {
+				case map[string]any, []any:
+					out[k] = "[redacted]"
+					continue
+				}
+			}
+			out[k] = shape(val)
 		}
+		return out
 	case []any:
 		for i, val := range x {
 			x[i] = shape(val)
@@ -74,16 +95,29 @@ func validURI(uri string) bool {
 	return err == nil && strings.HasPrefix(uri, "/") && !strings.HasPrefix(uri, "//") && !strings.ContainsAny(uri, "?#\\")
 }
 func (e *engine) fetch(uri string) (sample, []byte, error) {
-	s := sample{URI: uri}
+	return e.send("GET", uri, nil)
+}
+func (e *engine) send(method, uri string, payload []byte) (sample, []byte, error) {
+	s := sample{URI: maskURI(uri), Method: method, Redacted: maskURI(uri) != uri}
+	if method != "GET" {
+		var input any
+		if !writeMethod(method) || len(payload) > limit || json.Unmarshal(payload, &input) != nil {
+			return s, nil, errors.New("invalid write request")
+		}
+		s.Request, _ = json.Marshal(shape(input))
+	}
 	if !validURI(uri) {
 		return s, nil, errors.New("expected a local path without query parameters")
 	}
 	start := time.Now()
-	req, err := http.NewRequest("GET", e.target+uri, nil)
+	req, err := http.NewRequest(method, e.target+uri, bytes.NewReader(payload))
 	if err != nil {
 		return s, nil, errors.New("invalid request")
 	}
 	req.Header.Set("Accept", "application/json")
+	if method != "GET" {
+		req.Header.Set("Content-Type", "application/json")
+	}
 	res, err := e.client.Do(req)
 	if err != nil {
 		return s, nil, errors.New("target request failed")
@@ -105,12 +139,12 @@ func (e *engine) fetch(uri string) (sample, []byte, error) {
 	return s, body, err
 }
 func (e *engine) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	if r.Method != "GET" {
+	if r.Method != "GET" && !(e.allowWrites && writeMethod(r.Method)) {
 		w.Header().Set("Allow", "GET")
 		http.Error(w, "GET only", 405)
 		return
 	}
-	if r.ContentLength != 0 || !validURI(r.RequestURI) {
+	if r.Method == "GET" && r.ContentLength != 0 || !validURI(r.RequestURI) {
 		http.Error(w, "expected path without body or query", 400)
 		return
 	}
@@ -118,7 +152,21 @@ func (e *engine) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "use a local CLI client", 403)
 		return
 	}
-	s, body, err := e.fetch(r.RequestURI)
+	var payload []byte
+	if writeMethod(r.Method) {
+		mt, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type"))
+		if mt != "application/json" {
+			http.Error(w, "application/json required", 415)
+			return
+		}
+		var problem error
+		payload, problem = readPayload(r.Body)
+		if problem != nil {
+			http.Error(w, problem.Error(), 400)
+			return
+		}
+	}
+	s, body, err := e.send(r.Method, r.RequestURI, payload)
 	if err != nil {
 		http.Error(w, err.Error(), 502)
 		return
@@ -134,7 +182,7 @@ func (e *engine) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(s.Status)
 	w.Write(body)
-	fmt.Printf("%s  %3d  %6dms  GET %s\n", paint(os.Stdout, "36", "SAVED"), s.Status, s.Millis, clean(s.URI))
+	fmt.Printf("%s  %3d  %6dms  %s %s\n", paint(os.Stdout, "36", "SAVED"), s.Status, s.Millis, s.verb(), clean(s.URI))
 }
 func changes(a, b sample) ([]string, error) {
 	var diff []string
@@ -162,16 +210,22 @@ func fail(err error) int {
 func (e *engine) replay(in io.Reader, out io.Writer) int {
 	scan := bufio.NewScanner(in)
 	scan.Buffer(nil, 16<<20)
-	count, changed := 0, 0
+	count, changed, line := 0, 0, 0
 	for scan.Scan() {
 		count++
+		line++
 		var old sample
 		if json.Unmarshal(scan.Bytes(), &old) != nil || old.Status < 200 || old.Status > 599 || !validURI(old.URI) {
-			return fail(fmt.Errorf("invalid recording at line %d", count))
+			return fail(fmt.Errorf("invalid recording at line %d", line))
 		}
-		now, _, err := e.fetch(old.URI)
+		if writeMethod(old.verb()) || old.Redacted {
+			fmt.Fprintf(out, "SKIP %s %q (use individual replay for writes)\n", old.verb(), maskURI(old.URI))
+			count--
+			continue
+		}
+		now, _, err := e.repeat(old)
 		if err != nil {
-			return fail(fmt.Errorf("line %d: %w", count, err))
+			return fail(fmt.Errorf("line %d: %w", line, err))
 		}
 		diff, err := changes(old, now)
 		if err != nil {
@@ -198,7 +252,7 @@ func (e *engine) replay(in io.Reader, out io.Writer) int {
 		return fail(err)
 	}
 	if count == 0 {
-		return fail(errors.New("empty recording"))
+		return fail(errors.New("empty recording or no replayable GET requests"))
 	}
 	fmt.Fprintf(out, "%d replayed, %d changed\n", count, changed)
 	if changed > 0 {
@@ -212,11 +266,13 @@ func httpCommand(args []string) int {
 	path := f.String("db", "diffquay.db", "SQLite history path")
 	var target, file, listen string
 	var id int64
+	var writes bool
 	if cmd != "history" {
 		f.StringVar(&target, "target", "", "local HTTP origin")
 		f.StringVar(&file, "file", "", "use JSONL instead of SQLite")
 	}
 	if cmd == "record" {
+		f.BoolVar(&writes, "allow-writes", false, "forward JSON POST, PUT and PATCH to a trusted local test API")
 		f.StringVar(&listen, "listen", "127.0.0.1:8787", "local recorder address")
 	} else {
 		f.Int64Var(&id, "session", 0, "session ID")
@@ -267,6 +323,7 @@ func httpCommand(args []string) int {
 		title(fmt.Sprintf("Replay  #%d -> %s", in.session, e.target))
 		return e.replay(in, os.Stdout)
 	}
+	e.allowWrites = writes
 	if !local(listen) || e.target == "http://"+listen {
 		return fail(errors.New("use a separate loopback listener"))
 	}

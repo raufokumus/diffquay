@@ -24,7 +24,7 @@ func title(s string)        { fmt.Println(paint(os.Stdout, "1;36", "DIFFQUAY"), 
 func help() {
 	title("API response testing")
 	fmt.Print(`
-  record   --target http://localhost:3000   Capture local GET requests
+  record   --target http://localhost:3000   Capture GET, add --allow-writes for JSON writes
   history                                   Browse recording sessions
   history  --session 3                      Inspect requests
   replay   --target http://localhost:4000   Compare latest nonempty session
@@ -34,7 +34,7 @@ func help() {
   --file PATH  Use JSONL instead for record or replay
   NO_COLOR     Disable terminal colors via environment
 
-  report DB REQUEST_ID TARGET               Replay and save a dashboard report
+  report DB REQUEST_ID TARGET               Replay GET, or append --write METHOD with JSON on stdin
   spec BASE [CANDIDATE]                     Validate or compare API contracts
   Offline      diffquay before.json after.json
   Help         diffquay <command> --help
@@ -126,7 +126,7 @@ func list(db *sql.DB, id int64) error {
 		if err := json.Unmarshal([]byte(p), &s); err != nil {
 			return err
 		}
-		fmt.Printf("%-21s %6d %7dms   %s\n", clean(ts), s.Status, s.Millis, clean(s.URI))
+		fmt.Printf("%-21s %6d %7dms   %s\n", clean(ts), s.Status, s.Millis, s.verb()+" "+clean(s.URI))
 	}
 	return rows.Err()
 }
