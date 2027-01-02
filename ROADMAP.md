@@ -8,8 +8,9 @@
 4. **Available on main** — Save policy revisions in SQLite and pin them to recorded requests in Regression Suites.
 5. **Available on main** — Run [portable suites v2](README.md#portable-suites) with embedded policies, database-free CI and detailed GitHub check summaries.
 6. **Available on main** — [Compare CI suite reports](README.md#ci-report-explorer) from Actions artifacts with path filters and performance trends.
-7. **Planned** — Add a directory comparison mode to the GitHub Action. Include failed files and allowed changes in the job summary.
-8. **Planned** — Open a batch JSON report in the Dashboard and filter by outcome, file and change type without uploading response bodies.
+7. **Available on main** — [Sync GitHub Actions reports](README.md#github-actions-sync) and compare branches, commits and PR regressions.
+8. **Planned** — Add a directory comparison mode to the GitHub Action. Include failed files and allowed changes in the job summary.
+9. **Planned** — Open a batch JSON report in the Dashboard and filter by outcome, file and change type without uploading response bodies.
 
 ## Shipped in v0.6
 

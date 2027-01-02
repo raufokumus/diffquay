@@ -5,6 +5,7 @@ services:
     image: diffquay-local:0.6.0
     environment:
       - DIFFQUAY_WEBHOOK_URL
+      - DIFFQUAY_GITHUB_TOKEN
     init: true
     ports:
       - "127.0.0.1:${DIFFQUAY_PORT:-4311}:4310"

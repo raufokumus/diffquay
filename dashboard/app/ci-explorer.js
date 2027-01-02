@@ -1,5 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import { Upload, Trash2, FileChartColumn } from "lucide-react";
+import { Connection, PRs, Commit } from "./ci-connection";
+import { groupKey, recommendedBase } from "./ci-git.mjs";
 import Charts from "./suite-charts";
 import { reports } from "./ci-library";
 import { compareRows, parseReport, verdict } from "./ci-report.mjs";
@@ -11,6 +13,7 @@ const date = (t) => new Date(t).toISOString().slice(0, 19).replace("T", " ");
 const sort = (a, b) => b.time - a.time || b.id - a.id;
 export default function CIExplorer({ visible }) {
   const [all, set] = useState(null),
+    [refFilter, filterRef] = useState(""),
     [active, pick] = useState(null),
     [draft, edit] = useState(null),
     [busy, lock] = useState(false),
@@ -62,13 +65,22 @@ export default function CIExplorer({ visible }) {
       const { legacy, ...run } = draft;
       const rows = await reports("add", { ...run, suite: run.suite.trim() });
       set(rows.sort(sort));
-      pick(rows.find((r) => r.suite === run.suite.trim()).id);
+      pick(rows.find((r) => !r.git && r.suite === run.suite.trim()).id);
       edit(null);
     });
   }
   const selected = all?.find((r) => r.id === active) ?? all?.[0];
-  const groups = [...new Set(all?.map((r) => r.suite))];
-  const runs = all?.filter((r) => r.suite === selected?.suite);
+  const groups = [...new Set(all?.filter((r) => !r.git).map((r) => r.suite))];
+  const sources = [...new Map(all?.map((r) => [groupKey(r), r])).values()];
+  const runs = all?.filter((r) => groupKey(r) === groupKey(selected));
+  const matches = runs?.filter(
+    (r) =>
+      !r.git ||
+      !refFilter ||
+      [r.git.branch, r.git.sha, r.git.pr ? "#" + r.git.pr : ""].some((s) =>
+        s.toLowerCase().includes(refFilter.toLowerCase()),
+      ),
+  );
   function remove() {
     if (!confirm("Remove this run from this browser?")) return;
     perform(async () => {
@@ -102,6 +114,15 @@ export default function CIExplorer({ visible }) {
         Open a DiffQuay Actions ZIP or summary.json. Reports stay in this
         browser on this device.
       </p>
+      <Connection
+        updated={(rows, focus) => {
+          set(rows.sort(sort));
+          if (focus) {
+            filterRef("");
+            pick(rows.find((r) => groupKey(r) === groupKey(focus)).id);
+          }
+        }}
+      />
       {error && <p role="alert">{error}</p>}
       {draft ? (
         <form className="suiteBox" onSubmit={save}>
@@ -193,23 +214,39 @@ export default function CIExplorer({ visible }) {
             <label>
               Suite group
               <select
-                value={selected.suite}
-                onChange={(e) =>
-                  pick(all.find((r) => r.suite === e.target.value).id)
-                }
+                value={groupKey(selected)}
+                onChange={(e) => {
+                  filterRef("");
+                  pick(all.find((r) => groupKey(r) === e.target.value).id);
+                }}
               >
-                {groups.map((g) => (
-                  <option key={g}>{g}</option>
+                {sources.map((g) => (
+                  <option key={groupKey(g)} value={groupKey(g)}>
+                    {g.git ? g.git.repo + " · " : ""}
+                    {g.suite}
+                  </option>
                 ))}
               </select>
             </label>
+            {selected.git && (
+              <label>
+                Branch, commit or PR
+                <input
+                  type="search"
+                  placeholder="main, SHA or #42"
+                  value={refFilter}
+                  onChange={(e) => filterRef(e.target.value)}
+                />
+              </label>
+            )}
             <label>
               Current run
               <select
                 value={selected.id}
                 onChange={(e) => pick(+e.target.value)}
               >
-                {runs.map(option)}
+                {!matches.includes(selected) && option(selected)}
+                {matches.map(option)}
               </select>
             </label>
             <button
@@ -220,6 +257,18 @@ export default function CIExplorer({ visible }) {
               <Trash2 />
             </button>
           </section>
+          {selected.git && refFilter && (
+            <p>
+              {matches.length} matching runs. Select a result from Current run.
+            </p>
+          )}
+          <PRs
+            runs={runs}
+            pick={(id) => {
+              filterRef("");
+              pick(id);
+            }}
+          />
           <Comparison
             key={selected.id}
             runs={runs.slice(runs.findIndex((r) => r.id === selected.id))}
@@ -232,18 +281,20 @@ export default function CIExplorer({ visible }) {
 function option(r) {
   return (
     <option key={r.id} value={r.id}>
-      #{r.id} · {date(r.time)} UTC
+      #{r.id} · {r.git && r.git.branch + " · " + r.git.sha.slice(0, 8) + " · "}
+      {date(r.time)} UTC
     </option>
   );
 }
 function Comparison({ runs }) {
   const [query, search] = useState(""),
     [filter, choose] = useState("All"),
-    [base, compare] = useState(runs[1]?.id ?? 0);
+    [base, compare] = useState(null);
+  const baseline = base ?? recommendedBase(runs[0], runs.slice(1))?.id ?? 0;
   const match = (r) => r.uri.toLowerCase().includes(query.toLowerCase().trim());
   const scoped = runs.map((r) => ({ ...r, results: r.results.filter(match) }));
   const current = scoped[0],
-    prior = scoped.find((r) => r.id === base);
+    prior = scoped.find((r) => r.id === baseline);
   const pairs = compareRows(current.results, prior?.results);
   const rows = pairs.filter(
     ({ now, trend }) =>
@@ -260,7 +311,7 @@ function Comparison({ runs }) {
           Compare with
           <select
             disabled={runs.length < 2}
-            value={base}
+            value={baseline}
             onChange={(e) => {
               compare(+e.target.value);
               choose("All");
@@ -288,6 +339,13 @@ function Comparison({ runs }) {
             prior.policy +
             (prior.github ? " · GitHub #" + prior.github : "")}
       </p>
+      <Commit run={current} />
+      {prior && <Commit run={prior} />}
+      {current.git?.pr && prior && prior.git?.sha !== current.git.baseSha && (
+        <p className="warn">
+          The selected baseline differs from the PR base commit.
+        </p>
+      )}
       {prior && prior.policy !== current.policy && (
         <p className="warn">
           Policy versions differ. Review the rule limits before interpreting

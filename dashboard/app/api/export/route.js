@@ -7,10 +7,12 @@ import { chromium } from "playwright-core";
 import { render } from "../../export.mjs";
 async function pdf(html) {
   const executablePath = process.env.DIFFQUAY_BROWSER;
+  const env = { ...process.env };
+  delete env.DIFFQUAY_GITHUB_TOKEN;
   const browser = await chromium.launch(
     executablePath
-      ? { executablePath }
-      : { channel: process.platform === "win32" ? "msedge" : "chrome" },
+      ? { executablePath, env }
+      : { env, channel: process.platform === "win32" ? "msedge" : "chrome" },
   );
   try {
     const page = await browser.newPage({

@@ -2,6 +2,7 @@ name: Portable suite
 on: [push, pull_request, workflow_dispatch]
 permissions:
   contents: read
+  actions: read
 jobs:
   smoke:
     runs-on: ubuntu-latest
@@ -37,6 +38,7 @@ jobs:
           assert.match(fs.readFileSync(dir + '/summary.md', 'utf8'), /Allowed/)
           JS
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        id: archive
         if: always() && steps.store.outputs.results != ''
         with:
           name: diffquay-suite
@@ -52,3 +54,27 @@ jobs:
           bundle: testdata/ci/store.suite.json
           target: http://127.0.0.1:4000
           limit-ms: '5000'
+      - name: Install dashboard report parser
+        if: github.event_name == 'push'
+        run: npm ci --prefix dashboard --ignore-scripts --no-audit --no-fund
+      - name: Verify read-only sync of this run's artifact
+        if: github.event_name == 'push'
+        env:
+          DIFFQUAY_GITHUB_TOKEN: ${{ github.token }}
+          ARTIFACT_ID: ${{ steps.archive.outputs.artifact-id }}
+        run: |
+          node --input-type=module <<'JS'
+          import {syncArtifacts} from "./dashboard/app/github-sync.mjs";
+          import {setTimeout as wait} from "node:timers/promises";
+          const {GITHUB_REPOSITORY:repo,DIFFQUAY_GITHUB_TOKEN:token,ARTIFACT_ID:id}=process.env;
+          if (!Number(id)) throw Error("Missing artifact ID");
+          for(let i=0;i<4;i++){
+            const {rows}=await syncArtifacts({repo},token,fetch,Number(id));
+            if(rows.some(r=>r.git.sha===process.env.GITHUB_SHA&&r.git.branch===process.env.GITHUB_REF_NAME&&r.results.length===2)){
+              console.log("Verified GitHub report, branch and commit.");
+              process.exit(0);
+            }
+            await wait(5000);
+          }
+          throw Error("Could not verify uploaded report");
+          JS

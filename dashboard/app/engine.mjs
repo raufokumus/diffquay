@@ -8,10 +8,12 @@ export function explore(q) {
       (process.platform === "win32" ? "../diffquay.exe" : "../diffquay"),
   );
   return new Promise((done) => {
+    const env = { ...process.env };
+    delete env.DIFFQUAY_GITHUB_TOKEN;
     const child = execFile(
       bin,
       ["explore"],
-      { timeout: 16000, windowsHide: true, maxBuffer: 4 * 1024 * 1024 },
+      { env, timeout: 16000, windowsHide: true, maxBuffer: 4 * 1024 * 1024 },
       (err, stdout) => {
         if (err)
           return done(

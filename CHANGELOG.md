@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Connect a GitHub repository to CI Report Explorer, sync Actions artifacts while the dashboard is open and track PR regressions against target commits.
+
 - Import portable suite Actions artifacts into CI Report Explorer, filter endpoints and compare outcomes, mean latency, P95 and pass rates across runs.
 
 - Carry policy revisions and endpoint mappings in portable suite v2. Run v1 and v2 bundles without SQLite and review endpoint outcomes in GitHub job summaries and annotations.

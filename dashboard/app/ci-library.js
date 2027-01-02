@@ -19,10 +19,22 @@ export async function reports(action = "list", value) {
       const store = tx.objectStore("reports");
       let message = "";
       if (action === "delete") store.delete(value);
-      if (action === "add") {
+      if (action === "add" || action === "sync") {
         const check = store.getAll();
         check.onsuccess = () => {
-          if (check.result.length >= 100)
+          if (action === "sync") {
+            const fresh = value.filter(
+              (row) =>
+                !check.result.some(
+                  (r) =>
+                    r.git?.repo === row.git.repo &&
+                    r.git?.artifact === row.git.artifact,
+                ),
+            );
+            if (check.result.length + fresh.length > 100)
+              message = "Library full. Remove reports before syncing.";
+            else fresh.forEach((r) => store.add(r));
+          } else if (check.result.length >= 100)
             message =
               "Library full. Remove one of the 100 reports before importing.";
           else if (

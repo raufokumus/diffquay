@@ -62,6 +62,7 @@ function portable(bundle, target, limit) {
   );
   const env = { ...process.env };
   delete env.DIFFQUAY_WEBHOOK_URL;
+  delete env.DIFFQUAY_GITHUB_TOKEN;
   delete env.DIFFQUAY_DB;
   const p = bundle.policy;
   const results = bundle.requests.map((before, i) => {

@@ -17,6 +17,7 @@ export async function runReport(
   const stdout = await new Promise((resolve, reject) => {
     const env = { ...process.env };
     delete env.DIFFQUAY_WEBHOOK_URL;
+    delete env.DIFFQUAY_GITHUB_TOKEN;
     const child = execFile(
       bin,
       [

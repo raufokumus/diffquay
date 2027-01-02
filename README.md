@@ -185,6 +185,13 @@ Open **Dashboard → CI reports → Import report** and select a DiffQuay portab
 
 Up to 100 reports are saved in IndexedDB for this browser profile and dashboard origin. Use the trash button to remove the selected run. Clearing site data removes the library. Retain the original artifacts for backup.
 
+### GitHub Actions sync
+
+1. Set `DIFFQUAY_GITHUB_TOKEN` in the **dashboard server environment** and restart the server. For Compose, recreate the dashboard service after setting the variable. Use a fine-grained token scoped to the selected repository with [Actions read access](https://docs.github.com/en/rest/actions/artifacts#download-an-artifact). Do not put it in the browser, a suite, repository files or a public environment variable. Keep this local dashboard on a trusted machine. Without a token you can check public artifact availability and still import files manually.
+2. Open **CI reports → GitHub → Connect repository**. Enter `owner/repo` and the exact artifact name (default `diffquay-suite`). Each artifact must contain one portable suite `summary.json`. The dashboard checks on connection, on reload and every five minutes while the dashboard page is open. **Sync now** starts another check. One connection is saved per browser origin. Disconnect stops polling and keeps existing reports.
+3. Sync checks the latest 50 matching artifacts, skips expired or previously seen IDs and imports up to five per check. The 100-report browser limit still applies. Remove older reports to free space. Synced reports use GitHub artifact creation time, repository, run, branch and commit metadata. Manual imports remain separate.
+4. Filter the current run list by branch, SHA prefix or PR number such as `#42`. Use **Compare with** to choose an earlier commit from the same repository and suite. The PR table shows the latest synced run for each PR with a single unambiguous GitHub association. It prefers an earlier push at the exact base SHA and labels a fallback to the target branch. If GitHub omits the association (including some fork runs), select the baseline manually. Regressions count matched endpoints that passed before and now fail. No comments or status updates are sent to GitHub.
+
 ### Schedule a suite
 
 Open **Suites → Automation**, set an interval of 1–10080 minutes and optionally a response time limit. Select **Save automation**. The first run is due after one interval. Set the interval to 0 to disable scheduling. Saving restarts the countdown. Each run sends real GET requests to the stored target even with the browser closed.
