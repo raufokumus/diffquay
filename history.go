@@ -40,6 +40,7 @@ func help() {
   spec BASE [CANDIDATE]                     Validate or compare API contracts
   diff [--strict] [--ignore /path] [--json] BEFORE AFTER   Compare JSON structure
   diff --batch [--profile FILE] [--json] BEFORE AFTER      Compare snapshot directories
+    [--allow-changes path.json=N] [--junit FILE]           Set file limits and export test cases
   Offline      diffquay before.json after.json
   Help         diffquay <command> --help
 `)

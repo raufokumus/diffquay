@@ -113,6 +113,16 @@ func diffCommand(args []string, out, errOut io.Writer) int {
 	var p policy
 	machine := flags.Bool("json", false, "Emit structured JSON without scalar values")
 	batch := flags.Bool("batch", false, "Compare two directories of JSON snapshots recursively")
+	limits := fileLimits{}
+	flags.Func("allow-changes", "Batch only: relative/path.json=N (repeatable, default zero)", limits.add)
+	var junit string
+	flags.Func("junit", "Batch only: write one test per file to a new XML file", func(path string) error {
+		if path == "" || junit != "" {
+			return fmt.Errorf("provide one nonempty output path")
+		}
+		junit = path
+		return nil
+	})
 	p.bind(flags)
 	if err := flags.Parse(args); err != nil {
 		if err == flag.ErrHelp {
@@ -125,7 +135,11 @@ func diffCommand(args []string, out, errOut io.Writer) int {
 		return 2
 	}
 	if *batch {
-		return compareBatch(flags.Arg(0), flags.Arg(1), p, *machine, out, errOut)
+		return compareBatch(flags.Arg(0), flags.Arg(1), p, *machine, limits, junit, out, errOut)
+	}
+	if len(limits) > 0 || junit != "" {
+		fmt.Fprintln(errOut, "--allow-changes and --junit require --batch")
+		return 2
 	}
 	return compareFiles(flags.Args(), p, *machine, out, errOut)
 }

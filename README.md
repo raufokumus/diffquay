@@ -219,6 +219,21 @@ Select **HTML** or **PDF** to download the selected run, trends and baseline com
 
 Examples use `./diffquay`. In PowerShell use `.\diffquay.exe` and `curl.exe`. Inside Compose, use `docker compose exec dashboard /app/diffquay --help`. Pass `--db /data/diffquay.db` to share the dashboard database with CLI commands that accept `--db`.
 
+### Batch checks in CI
+
+**v0.7 preview** · Build from `main` to try this with the included fixtures.
+
+```sh
+go build -o diffquay .
+./diffquay diff --batch --json --profile testdata/ci/orders.json --allow-changes orders.json=1 --junit batch.xml testdata/batch/before testdata/batch/after
+```
+
+The profile ignores item IDs. One quantity type change remains in `orders.json`. The command exits with 0, reports one finding with status `allowed` for that file and writes two passing JUnit cases. Omit the allowance and choose a fresh XML filename to see the same change fail.
+
+- Repeat `--allow-changes relative/path.json=N` for exact paths using forward slashes. Limits count structural findings after applying comparison rules. Any change type can consume the allowance. Unlisted files have a limit of zero.
+- Added and removed files always fail. Exit 1 means at least one file failed. Exit 2 indicates invalid input or an output error, including duplicate or unmatched limits and existing JUnit files.
+- `--junit` requires a new output file. Reports may include file names and field paths. Only the offline CLI supports these flags.
+
 ### Offline comparison
 
 See [configurable comparisons](ROADMAP.md) for `diff --strict`, `--ignore` and `--json`.

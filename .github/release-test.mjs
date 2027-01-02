@@ -36,6 +36,36 @@ function cli(args, expected) {
   });
 }
 
+test("batch limits preserve findings and create one JUnit case per file", async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "Batch CI "));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const paths = ["testdata/batch/before", "testdata/batch/after"];
+  const args = [
+    "diff",
+    "--batch",
+    "--json",
+    "--profile",
+    "testdata/ci/orders.json",
+  ];
+  const xml = join(dir, "suite.xml");
+  await cli([...args, ...paths], 1);
+  const result = JSON.parse(
+    await cli(
+      [...args, "--allow-changes", "orders.json=1", "--junit", xml, ...paths],
+      0,
+    ),
+  );
+  assert.equal(result.count, 1);
+  assert.deepEqual(
+    result.files.map((r) => r.status),
+    ["allowed", "passed"],
+  );
+  const report = readFileSync(xml, "utf8");
+  assert.match(report, /tests="2" failures="0"/);
+  assert.equal(report.match(/<testcase /g).length, 2);
+  await cli([...args, "--junit", xml, ...paths], 2);
+});
+
 test("portable rules agree across offline diff, legacy SQLite replay and saved reports", async (t) => {
   const dir = mkdtempSync(join(tmpdir(), "DiffQuay RC "));
   const file = join(dir, "orders profile.json"),

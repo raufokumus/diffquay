@@ -15,6 +15,7 @@ type snapshotResult struct {
 	File    string    `json:"file"`
 	Status  string    `json:"status"`
 	Changes []finding `json:"changes"`
+	Limit   int       `json:"limit,omitempty"`
 }
 
 type batchReport struct {
@@ -22,8 +23,14 @@ type batchReport struct {
 	Count int              `json:"count"`
 }
 
-func compareBatch(before, after string, p policy, machine bool, out, errOut io.Writer) int {
+func compareBatch(before, after string, p policy, machine bool, limits fileLimits, junit string, out, errOut io.Writer) int {
 	report, err := p.scanSnapshots(before, after)
+	if err == nil {
+		err = report.applyLimits(limits)
+	}
+	if err == nil && junit != "" {
+		err = report.writeJUnit(junit)
+	}
 	if err != nil {
 		fmt.Fprintln(errOut, err)
 		return 2
@@ -33,7 +40,11 @@ func compareBatch(before, after string, p policy, machine bool, out, errOut io.W
 	} else {
 		var b strings.Builder
 		for _, r := range report.Files {
-			fmt.Fprintf(&b, "%s %q\n", r.Status, r.File)
+			fmt.Fprintf(&b, "%s %q", r.Status, r.File)
+			if r.Limit > 0 {
+				fmt.Fprintf(&b, " (limit %d)", r.Limit)
+			}
+			b.WriteByte('\n')
 			for _, change := range r.Changes {
 				fmt.Fprintf(&b, "  %q\n", change.String())
 			}
@@ -45,7 +56,7 @@ func compareBatch(before, after string, p policy, machine bool, out, errOut io.W
 		fmt.Fprintln(errOut, err)
 		return 2
 	}
-	if report.Count > 0 {
+	if slices.ContainsFunc(report.Files, snapshotResult.failed) {
 		return 1
 	}
 	return 0

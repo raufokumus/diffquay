@@ -1,6 +1,10 @@
 # Changelog
 
-## [0.6.0](releases/v0.6.0.md) — Release candidate
+## Unreleased
+
+- Set per-file change limits in offline batches with `--allow-changes` and export a JUnit test case per snapshot with `--junit`.
+
+## [0.6.0](releases/v0.6.0.md) — 2027-01-01
 
 - Pin workflow dependencies, check Action bundle paths against the checkout and reject malformed saved suite membership.
 

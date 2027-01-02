@@ -1,13 +1,21 @@
-# DiffQuay v0.6 roadmap
+# DiffQuay v0.7 roadmap
 
-## Regression suites
+## CI reporting and review
+
+1. **Available on main** — [Set per-file limits and write JUnit results](README.md#batch-checks-in-ci) for offline snapshot directories.
+2. **Planned** — Share limits through a versioned JSON policy file. Reject unknown paths and preview the effective settings before a run.
+3. **Planned** — Add a directory comparison mode to the GitHub Action. Include failed files and allowed changes in the job summary.
+4. **Planned** — Open a batch JSON report in the Dashboard and filter by outcome, file and change type without uploading response bodies.
+
+## Shipped in v0.6
+
+### Regression suites
 
 1. **Available on main** — Compare two snapshot directories offline with one shared profile. Run `diff --batch` locally or in a CI job.
-2. **Planned** — Add per-file thresholds and JUnit test cases so a failing endpoint is visible in the CI test summary.
-3. **Available on main** — Group saved GET recordings in [Suites](README.md#regression-suites), review the target and replay sequentially.
-4. **Available on main** — Save results in SQLite and compare any two of the latest 30 runs.
-5. **Available on main** — [Schedule suites](README.md#schedule-a-suite), deliver webhook summaries and run saved groups in CI with JUnit output.
-6. **Available on main** — [Share JSON suites](README.md#portable-suites) and run them in other repositories using the [GitHub Action](action.yml).
+2. **Available on main** — Group saved GET recordings in [Suites](README.md#regression-suites), review the target and replay sequentially.
+3. **Available on main** — Save results in SQLite and compare any two of the latest 30 runs.
+4. **Available on main** — [Schedule suites](README.md#schedule-a-suite), deliver webhook summaries and run saved groups in CI with JUnit output.
+5. **Available on main** — [Share JSON suites](README.md#portable-suites) and run them in other repositories using the [GitHub Action](action.yml).
 
 ### Try a batch from a source build
 
@@ -20,7 +28,7 @@ Expect one finding in `orders.json` and a pass in `users.json`. The profile igno
 
 Use dedicated snapshot directories. Files ending in lowercase `.json` are paired recursively by exact relative path. Each added or removed file counts once in every mode. Matched files use the usual comparison rules. The output includes file names and field paths, which can be sensitive. Keep profiles outside the snapshot directories.
 
-Exit codes are 0 for a clean run, 1 for findings and 2 for input or output errors. Invalid JSON on either side, even in an unmatched file, stops the run without a partial report. Two directories with no snapshots also return 2. Directory symlinks are skipped and symlinked JSON files are rejected.
+With default limits, exit codes are 0 for a clean run, 1 for findings and 2 for input or output errors. Invalid JSON on either side, even in an unmatched file, stops the run without a partial report. Two directories with no snapshots also return 2. Directory symlinks are skipped and symlinked JSON files are rejected.
 
 # Shipped in v0.5
 
