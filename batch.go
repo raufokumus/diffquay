@@ -18,16 +18,20 @@ type snapshotResult struct {
 	Limit   int       `json:"limit,omitempty"`
 }
 
+type plannedSnapshot struct {
+	File string `json:"file"`
+	ruleSnapshot
+	MaxChanges int `json:"maxChanges"`
+}
 type batchReport struct {
+	plan  []plannedSnapshot
 	Files []snapshotResult `json:"files"`
 	Count int              `json:"count"`
 }
 
-func compareBatch(before, after string, p policy, machine bool, limits fileLimits, junit string, out, errOut io.Writer) int {
-	report, err := p.scanSnapshots(before, after)
-	if err == nil {
-		err = report.applyLimits(limits)
-	}
+func compareBatch(before, after string, config batchPolicy, machine, preview bool, junit string, out, errOut io.Writer) int {
+	report, err := config.scanSnapshots(before, after, preview)
+
 	if err == nil && junit != "" {
 		err = report.writeJUnit(junit)
 	}
@@ -35,7 +39,9 @@ func compareBatch(before, after string, p policy, machine bool, limits fileLimit
 		fmt.Fprintln(errOut, err)
 		return 2
 	}
-	if machine {
+	if preview {
+		err = json.NewEncoder(out).Encode(report.plan)
+	} else if machine {
 		err = json.NewEncoder(out).Encode(report)
 	} else {
 		var b strings.Builder
@@ -62,7 +68,7 @@ func compareBatch(before, after string, p policy, machine bool, limits fileLimit
 	return 0
 }
 
-func (p policy) scanSnapshots(before, after string) (batchReport, error) {
+func (config batchPolicy) scanSnapshots(before, after string, preview bool) (batchReport, error) {
 	var report batchReport
 	var roots [2]fs.FS
 	const baseline, candidate = 1, 2
@@ -94,7 +100,20 @@ func (p policy) scanSnapshots(before, after string) (batchReport, error) {
 	if len(sides) == 0 {
 		return report, fmt.Errorf("no .json snapshots found")
 	}
+	for _, name := range slices.Sorted(maps.Keys(config.endpoints)) {
+		if sides[name] == 0 {
+			return report, fmt.Errorf("no snapshot matches %q", name)
+		}
+	}
 	for _, name := range slices.Sorted(maps.Keys(sides)) {
+		settings, ok := config.endpoints[name]
+		if !ok {
+			settings = config.defaults
+		}
+		if preview {
+			report.plan = append(report.plan, plannedSnapshot{name, settings.rules.snapshot(), settings.limit})
+			continue
+		}
 		var values [2]any
 		for i, root := range roots {
 			if sides[name]&(1<<i) == 0 {
@@ -108,7 +127,7 @@ func (p policy) scanSnapshots(before, after string) (batchReport, error) {
 				return report, fmt.Errorf("invalid JSON in %s %q", []string{"baseline", "candidate"}[i], name)
 			}
 		}
-		r := snapshotResult{File: name, Status: "passed", Changes: []finding{}}
+		r := snapshotResult{File: name, Limit: settings.limit, Status: "passed", Changes: []finding{}}
 		switch sides[name] {
 		case baseline:
 			r.Status = "removed"
@@ -117,9 +136,12 @@ func (p policy) scanSnapshots(before, after string) (batchReport, error) {
 			r.Status = "added"
 			report.Count++
 		default:
-			r.Changes = p.findings("$", values[0], values[1])
+			r.Changes = settings.rules.findings("$", values[0], values[1])
 			if len(r.Changes) > 0 {
 				r.Status = "changed"
+				if len(r.Changes) <= r.Limit {
+					r.Status = "allowed"
+				}
 				report.Count += len(r.Changes)
 			}
 		}

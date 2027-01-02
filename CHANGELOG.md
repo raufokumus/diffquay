@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Share per-endpoint strictness, excluded JSON pointers and limits with `diff --batch --policy`. Inspect resolved settings with `--preview` and download JSON and JUnit artifacts from CI.
+
 - Set per-file change limits in offline batches with `--allow-changes` and export a JUnit test case per snapshot with `--junit`.
 
 ## [0.6.0](releases/v0.6.0.md) — 2027-01-01

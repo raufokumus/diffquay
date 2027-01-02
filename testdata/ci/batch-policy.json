@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "defaults": {
+    "strict": true,
+    "ignore": ["/items/*/id"],
+    "maxChanges": 0
+  },
+  "endpoints": {
+    "orders.json": { "maxChanges": 1 },
+    "users.json": { "strict": false }
+  }
+}

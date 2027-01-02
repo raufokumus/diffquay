@@ -219,6 +219,44 @@ Select **HTML** or **PDF** to download the selected run, trends and baseline com
 
 Examples use `./diffquay`. In PowerShell use `.\diffquay.exe` and `curl.exe`. Inside Compose, use `docker compose exec dashboard /app/diffquay --help`. Pass `--db /data/diffquay.db` to share the dashboard database with CLI commands that accept `--db`.
 
+### Shared endpoint policies
+
+Build the v0.7 preview from `main`. Commit a [versioned policy](testdata/ci/batch-policy.json) alongside the snapshot directories. Each endpoint is identified by its exact response file path relative to either directory. These checks are offline and never send requests.
+
+```json
+{
+  "version": 1,
+  "defaults": { "strict": true, "ignore": ["/items/*/id"], "maxChanges": 0 },
+  "endpoints": {
+    "orders.json": { "maxChanges": 1 },
+    "users.json": { "strict": false }
+  }
+}
+```
+
+Run the example from the repository root.
+
+```sh
+go build -o diffquay .
+./diffquay diff --batch --policy testdata/ci/batch-policy.json --preview testdata/batch/before testdata/batch/after
+./diffquay diff --batch --policy testdata/ci/batch-policy.json --json --junit policy.xml testdata/batch/before testdata/batch/after
+```
+
+The preview checks file names and prints effective rules as JSON without parsing responses or producing JUnit. The second command applies the rules. The quantity change in `orders.json` is allowed and `users.json` passes. Set the orders limit to zero to fail this example. A count allowance can cover any structural finding, including removals.
+
+| Field | Behavior |
+| --- | --- |
+| `version` | Required integer 1. Use UTF-8 JSON up to 1 MiB. |
+| `defaults` | Optional shared settings. Built-in defaults are `strict: false`, `ignore: []` and `maxChanges: 0`. |
+| `endpoints` | Required object. Use forward slashes for nested files. Names are case-sensitive. An empty object applies defaults everywhere. |
+| `strict` | Include added fields and array length differences when true. Removals and type changes are always checked outside ignored paths. |
+| `ignore` | Up to 32 JSON pointers. An endpoint list replaces the default list. Use `[]` to clear it. Array wildcards are supported in pointers only. |
+| `maxChanges` | Inclusive per-file allowance from 0 to 2147483647. Added or removed files always fail. |
+
+Omitted endpoint fields inherit their defaults. Duplicate keys, unknown settings and paths absent from both directories are errors. Keep the policy outside the snapshot directories. Do not mix `--policy` with `--profile`, `--strict`, `--ignore` or `--allow-changes`.
+
+The [JSON comparison workflow](.github/workflows/comparison.yml) runs the example in its own job and uploads the plan, report and JUnit XML. In other CI systems run the built CLI directly and preserve its exit code. Review policy changes alongside fixture updates. The published v0.6.0 Marketplace Action supports HTTP suites only.
+
 ### Batch checks in CI
 
 **v0.7 preview** · Build from `main` to try this with the included fixtures.

@@ -40,12 +40,16 @@ func readProfile(file string) (policy, error) {
 	}
 	p := policy{strict: *strict, ignored: map[string]bool{}}
 	for _, path := range paths {
-		if !validPointer(path) || len(utf16.Encode([]rune(path))) > 256 || strings.IndexFunc(path, func(r rune) bool { return r < 32 }) >= 0 {
+		if !validProfilePointer(path) {
 			return policy{}, invalid
 		}
 		p.ignored["$"+path] = true
 	}
 	return p, nil
+}
+
+func validProfilePointer(path string) bool {
+	return validPointer(path) && len(utf16.Encode([]rune(path))) <= 256 && strings.IndexFunc(path, func(r rune) bool { return r < 32 }) < 0
 }
 
 func validPointer(path string) bool {

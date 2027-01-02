@@ -114,6 +114,15 @@ func diffCommand(args []string, out, errOut io.Writer) int {
 	machine := flags.Bool("json", false, "Emit structured JSON without scalar values")
 	batch := flags.Bool("batch", false, "Compare two directories of JSON snapshots recursively")
 	limits := fileLimits{}
+	var configPath string
+	preview := flags.Bool("preview", false, "Batch only: print effective rules as JSON without reading responses")
+	flags.Func("policy", "Batch only: load a versioned JSON policy instead of inline rules or a profile", func(file string) error {
+		if file == "" || configPath != "" {
+			return fmt.Errorf("provide exactly one policy file")
+		}
+		configPath = file
+		return nil
+	})
 	flags.Func("allow-changes", "Batch only: relative/path.json=N (repeatable, default zero)", limits.add)
 	var junit string
 	flags.Func("junit", "Batch only: write one test per file to a new XML file", func(path string) error {
@@ -135,10 +144,37 @@ func diffCommand(args []string, out, errOut io.Writer) int {
 		return 2
 	}
 	if *batch {
-		return compareBatch(flags.Arg(0), flags.Arg(1), p, *machine, limits, junit, out, errOut)
+		config := batchPolicy{defaults: endpointPolicy{rules: p}, endpoints: map[string]endpointPolicy{}}
+		if *preview && junit != "" {
+			fmt.Fprintln(errOut, "--preview cannot write JUnit")
+			return 2
+		}
+		if configPath != "" {
+			mixed := false
+			flags.Visit(func(f *flag.Flag) {
+				switch f.Name {
+				case "strict", "ignore", "profile", "allow-changes":
+					mixed = true
+				}
+			})
+			if mixed {
+				fmt.Fprintln(errOut, "--policy cannot be combined with --profile, --strict, --ignore or --allow-changes")
+				return 2
+			}
+			var err error
+			config, err = readBatchPolicy(configPath)
+			if err != nil {
+				fmt.Fprintln(errOut, err)
+				return 2
+			}
+		}
+		for name, n := range limits {
+			config.endpoints[name] = endpointPolicy{rules: p, limit: n}
+		}
+		return compareBatch(flags.Arg(0), flags.Arg(1), config, *machine, *preview, junit, out, errOut)
 	}
-	if len(limits) > 0 || junit != "" {
-		fmt.Fprintln(errOut, "--allow-changes and --junit require --batch")
+	if len(limits) > 0 || junit != "" || configPath != "" || *preview {
+		fmt.Fprintln(errOut, "--policy, --preview, --allow-changes and --junit require --batch")
 		return 2
 	}
 	return compareFiles(flags.Args(), p, *machine, out, errOut)

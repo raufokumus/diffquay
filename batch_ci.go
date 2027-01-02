@@ -4,9 +4,7 @@ import (
 	"encoding/xml"
 	"fmt"
 	"io/fs"
-	"maps"
 	"os"
-	"slices"
 	"strconv"
 	"strings"
 )
@@ -20,7 +18,7 @@ func (limits fileLimits) add(spec string) error {
 	}
 	name := spec[:i]
 	n, err := strconv.ParseUint(spec[i+1:], 10, 31)
-	if err != nil || !fs.ValidPath(name) || strings.Contains(name, "\\") || !strings.HasSuffix(name, ".json") {
+	if err != nil || !validSnapshotPath(name) {
 		return fmt.Errorf("use a relative .json path with forward slashes and a nonnegative integer")
 	}
 	if _, ok := limits[name]; ok {
@@ -30,21 +28,8 @@ func (limits fileLimits) add(spec string) error {
 	return nil
 }
 
-func (report *batchReport) applyLimits(limits fileLimits) error {
-	pending := maps.Clone(limits)
-	for i := range report.Files {
-		r := &report.Files[i]
-		r.Limit = limits[r.File]
-		delete(pending, r.File)
-		// A missing snapshot always fails, regardless of the allowed change count.
-		if r.Status == "changed" && len(r.Changes) <= r.Limit {
-			r.Status = "allowed"
-		}
-	}
-	if len(pending) > 0 {
-		return fmt.Errorf("no snapshot for limit %q", slices.Sorted(maps.Keys(pending))[0])
-	}
-	return nil
+func validSnapshotPath(name string) bool {
+	return fs.ValidPath(name) && !strings.Contains(name, "\\") && strings.HasSuffix(name, ".json")
 }
 
 func (r snapshotResult) failed() bool { return r.Status != "passed" && r.Status != "allowed" }

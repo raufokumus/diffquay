@@ -3,7 +3,7 @@
 ## CI reporting and review
 
 1. **Available on main** — [Set per-file limits and write JUnit results](README.md#batch-checks-in-ci) for offline snapshot directories.
-2. **Planned** — Share limits through a versioned JSON policy file. Reject unknown paths and preview the effective settings before a run.
+2. **Available on main** — [Share a versioned JSON policy](README.md#shared-endpoint-policies) with defaults, endpoint rules, path validation and a CI preview.
 3. **Planned** — Add a directory comparison mode to the GitHub Action. Include failed files and allowed changes in the job summary.
 4. **Planned** — Open a batch JSON report in the Dashboard and filter by outcome, file and change type without uploading response bodies.
 

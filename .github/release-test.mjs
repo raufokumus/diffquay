@@ -64,6 +64,27 @@ test("batch limits preserve findings and create one JUnit case per file", async 
   assert.match(report, /tests="2" failures="0"/);
   assert.equal(report.match(/<testcase /g).length, 2);
   await cli([...args, "--junit", xml, ...paths], 2);
+
+  const policyFile = join(dir, "endpoint policy.json");
+  const policy = JSON.parse(fixture("batch-policy"));
+  const check = ["diff", "--batch", "--policy", policyFile];
+  writeFileSync(policyFile, JSON.stringify(policy));
+  const plan = JSON.parse(await cli([...check, "--preview", ...paths], 0));
+  assert.deepEqual(
+    plan.map((r) => [r.file, r.strict, r.maxChanges]),
+    [
+      ["orders.json", true, 1],
+      ["users.json", false, 0],
+    ],
+  );
+  const actual = await cli([...check, "--json", ...paths], 0);
+  assert.deepEqual(JSON.parse(actual), result);
+  policy.endpoints["orders.json"].maxChanges = 0;
+  writeFileSync(policyFile, JSON.stringify(policy));
+  await cli([...check, ...paths], 1);
+  policy.endpoints["missing.json"] = {};
+  writeFileSync(policyFile, JSON.stringify(policy));
+  await cli([...check, "--preview", ...paths], 2);
 });
 
 test("portable rules agree across offline diff, legacy SQLite replay and saved reports", async (t) => {
