@@ -1,9 +1,14 @@
 import { metrics, series, plot, value, difference } from "./suite-metrics.mjs";
 import Downloads from "./downloads";
-export default function Charts({ runs, index, prior }) {
-  const points = runs.slice(index).reverse().map(metrics);
+export default function Charts({ runs, index, prior, imported = false }) {
+  function point(run) {
+    const p = metrics(run);
+    if (imported) p.limit = run.limit;
+    return p;
+  }
+  const points = runs.slice(index).reverse().map(point);
   const current = points.at(-1),
-    base = prior && metrics(prior);
+    base = prior && point(prior);
   return (
     <>
       <div className="suiteCharts">
@@ -99,7 +104,9 @@ export default function Charts({ runs, index, prior }) {
         toward latency. P95 uses the nearest rank. Changes in pass rate use
         percentage points.
       </p>
-      <Downloads key={current.id} id={current.id} suite baseline={base?.id} />
+      {!imported && (
+        <Downloads key={current.id} id={current.id} suite baseline={base?.id} />
+      )}
     </>
   );
 }

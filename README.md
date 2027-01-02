@@ -175,6 +175,16 @@ The [composite action](action.yml) builds the CLI and runs a bundle on a Linux r
 
 Use a reviewed commit SHA in place of `main` for reproducible builds. The action sets up Node 24 and Go, writes a step summary and exposes `results` and `exit-code`. A failed check fails the step. Completed runs include `summary.json`, `summary.md` and `junit.xml`. In pull request checks, open the workflow summary for expected and actual status, duration, findings versus allowance, mapped policy and strict mode per request. Failed requests add check annotations. No PR comment or write permission is needed. Reports include GET paths and policy labels. They omit response bodies. Invalid inputs may produce only an error summary. Use a disposable local API with trusted fixtures. Even GET requests can have side effects.
 
+### CI Report Explorer
+
+Open **Dashboard → CI reports → Import report** and select a DiffQuay portable suite Actions artifact ZIP (up to 4 MiB, exactly one `summary.json`) or the JSON file itself (up to 1 MiB). A complete per-request summary is required. The browser checks outcomes and recomputes totals before saving. No GitHub token or server upload is involved.
+
+1. Review the suite group and UTC completion time. For older summaries, enter a group and verify the suggested file modification time. Keep different projects and environments in separate groups.
+2. Choose a current run and an earlier baseline. Reports are ordered by completion time. The chart labels use local import IDs. New Action summaries also include the GitHub run ID and attempt.
+3. Filter GET paths to recalculate pass rate, mean and P95 latency through the current run. Missing data produces gaps. The outcome selector filters only the table. Repeated paths match by occurrence in request order. Inspect rule and timing limits when outcomes differ.
+
+Up to 100 reports are saved in IndexedDB for this browser profile and dashboard origin. Use the trash button to remove the selected run. Clearing site data removes the library. Retain the original artifacts for backup.
+
 ### Schedule a suite
 
 Open **Suites → Automation**, set an interval of 1–10080 minutes and optionally a response time limit. Select **Save automation**. The first run is due after one interval. Set the interval to 0 to disable scheduling. Saving restarts the countdown. Each run sends real GET requests to the stored target even with the browser closed.

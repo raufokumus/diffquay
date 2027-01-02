@@ -33,7 +33,7 @@ const sensitive =
   /pass(word|phrase|wd)|secret|token|authorization|cookie|api[-_]?key|credit[-_]?card|card[-_]?number|cvv|ssn|private[-_]?key|e[-_]?mail|phone|iban|session[-_]?id/i;
 const literal =
   /[^/ @]+@[^/ @]+|bearer +[^ ]+|eyJ[\w-]+\.[\w-]+\.[\w-]+|[0-9]{13,19}|[\w-]{32,}/i;
-function normalize(row) {
+export function normalizeRecording(row) {
   fields(row, ["uri", "method", "status", "shape"]);
   const { uri, status, method } = row;
   check(
@@ -98,7 +98,7 @@ export function portableSuite(data) {
     kind,
     name: name.trim(),
     rules,
-    requests: requests.map(normalize),
+    requests: requests.map(normalizeRecording),
   };
   if (version === 2) {
     fields(data.policy, ["name", "revision", "doc", "mapping"]);

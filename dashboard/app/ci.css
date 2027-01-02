@@ -1,0 +1,92 @@
+.ci .suiteFields:first-child {
+  margin-top: 0;
+}
+.ci .suiteFields select,
+.ci .suiteFields input {
+  width: 100%;
+  border: 1px solid var(--line);
+}
+.ciEmpty {
+  text-align: center;
+  padding: 60px 18px;
+}
+.ciEmpty svg {
+  width: 32px;
+  height: 32px;
+  color: var(--mint);
+  margin-bottom: 15px;
+}
+.ciEmpty p {
+  max-width: 440px;
+  margin: 12px auto;
+  line-height: 1.6;
+}
+.ciRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) repeat(2, minmax(0, 1fr)) minmax(
+      0,
+      0.8fr
+    );
+  gap: 14px;
+  padding: 18px 0;
+  border-top: 1px solid var(--line);
+  font-variant-numeric: tabular-nums;
+}
+.ciRow p {
+  margin: 6px 0;
+  line-height: 1.4;
+}
+.ciRow summary {
+  color: var(--violet);
+  font-size: 12px;
+  cursor: pointer;
+}
+.ciHead {
+  padding: 10px 0;
+}
+.ciMobile {
+  display: none;
+}
+.ci [role="alert"] {
+  color: var(--warn);
+}
+@media (max-width: 940px) {
+  header {
+    flex-wrap: wrap;
+    height: auto;
+    padding-block: 12px;
+  }
+  header nav {
+    order: 5;
+    width: 100%;
+    margin: 0;
+    flex-wrap: wrap;
+  }
+}
+@media (max-width: 700px) {
+  .ciRow {
+    grid-template-columns: 1fr 1fr;
+  }
+  .ciRow code,
+  .ciRow > div:last-child {
+    grid-column: 1/-1;
+  }
+  .ciHead {
+    display: none;
+  }
+  .ciMobile {
+    display: inline;
+  }
+  .ci .suiteBox {
+    padding: 16px;
+  }
+  .ci h1 {
+    width: 100%;
+  }
+  .ci .suiteFields label {
+    flex-basis: 100%;
+  }
+  .ci .suiteFields input {
+    flex: auto;
+  }
+}

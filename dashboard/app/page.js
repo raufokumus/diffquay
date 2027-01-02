@@ -1,4 +1,5 @@
 "use client";
+import CIExplorer from "./ci-explorer";
 import PolicyStudio from "./policy-studio";
 import Suites from "./suites";
 import Explorer from "./explorer";
@@ -143,6 +144,9 @@ export default function Page() {
           >
             Policies
           </button>
+          <button aria-pressed={view === "ci"} onClick={() => tab("ci")}>
+            CI reports
+          </button>
         </nav>
         <div className="grow" />
         <button
@@ -164,6 +168,9 @@ export default function Page() {
       {suites && <Suites />}
       <div hidden={view !== "policy"}>
         <PolicyStudio />
+      </div>
+      <div hidden={view !== "ci"}>
+        <CIExplorer visible={view === "ci"} />
       </div>
       <article hidden={view !== "traffic"}>
         <section>

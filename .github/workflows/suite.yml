@@ -28,6 +28,10 @@ jobs:
           const fs = require('node:fs'), assert = require('node:assert/strict')
           const dir = process.env.RESULTS
           const report = JSON.parse(fs.readFileSync(dir + '/summary.json'))
+          assert.equal(report.suiteName, 'Store smoke tests')
+          assert.equal(report.githubRunId, process.env.GITHUB_RUN_ID)
+          assert.equal(report.attempt, process.env.GITHUB_RUN_ATTEMPT)
+          assert.ok(Number.isFinite(Date.parse(report.completedAt)))
           assert.equal(report.policy.revision, 3)
           assert.equal(report.requests[1].changed, 1)
           assert.match(fs.readFileSync(dir + '/summary.md', 'utf8'), /Allowed/)

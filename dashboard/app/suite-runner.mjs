@@ -115,6 +115,16 @@ function portable(bundle, target, limit) {
     summary: {
       ...stats,
       version: bundle.version,
+      suiteName: bundle.name,
+      completedAt: new Date().toISOString(),
+      ...(process.env.GITHUB_ACTIONS === "true" &&
+      /^\d{1,20}$/.test(process.env.GITHUB_RUN_ID) &&
+      /^\d{1,10}$/.test(process.env.GITHUB_RUN_ATTEMPT)
+        ? {
+            githubRunId: process.env.GITHUB_RUN_ID,
+            attempt: process.env.GITHUB_RUN_ATTEMPT,
+          }
+        : {}),
       ...(p ? { policy: { name: p.name, revision: p.revision } } : {}),
       requests: results.map((r) => ({ ...r, outcome: outcome(r) })),
     },

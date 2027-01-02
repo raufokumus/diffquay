@@ -28,6 +28,10 @@ Use a GitHub-hosted Ubuntu runner. Check out your project, start a disposable te
 | `target` | Yes | HTTP origin on localhost or 127.0.0.1 with an explicit port. |
 | `limit-ms` | No | Integer from 1 to 60000. A response over this limit fails. Omit for no latency check. |
 
+## Reviewing results
+
+Import the artifact ZIP or `summary.json` into [CI Report Explorer](https://github.com/raufokumus/diffquay#ci-report-explorer) to compare runs. Reports include the suite name, UTC completion time and, on Actions, the run ID and attempt.
+
 ## Outputs
 
 - `results` points to a temporary directory with `summary.json`, `summary.md` and, for completed runs, `junit.xml`.
