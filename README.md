@@ -221,6 +221,8 @@ Examples use `./diffquay`. In PowerShell use `.\diffquay.exe` and `curl.exe`. In
 
 ### Shared endpoint policies
 
+Open **Dashboard → Policies** to edit a v1 policy locally. Start with **Default rules** or import [the CI example](testdata/ci/batch-policy.json). Add a relative path such as `orders/list.json` and select it to override strict comparison, maximum changes or ignored JSON pointers. Leave the limit blank to inherit it. To clear inherited pointers, choose **Override** and remove all rows. Check **Live JSON** and export `diffquay-policy.json` before refreshing the page. Drafts stay in the current tab and files are processed in the browser.
+
 Build the v0.7 preview from `main`. Commit a [versioned policy](testdata/ci/batch-policy.json) alongside the snapshot directories. Each endpoint is identified by its exact response file path relative to either directory. These checks are offline and never send requests.
 
 ```json

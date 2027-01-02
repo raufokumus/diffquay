@@ -4,8 +4,9 @@
 
 1. **Available on main** — [Set per-file limits and write JUnit results](README.md#batch-checks-in-ci) for offline snapshot directories.
 2. **Available on main** — [Share a versioned JSON policy](README.md#shared-endpoint-policies) with defaults, endpoint rules, path validation and a CI preview.
-3. **Planned** — Add a directory comparison mode to the GitHub Action. Include failed files and allowed changes in the job summary.
-4. **Planned** — Open a batch JSON report in the Dashboard and filter by outcome, file and change type without uploading response bodies.
+3. **Available on main** — Edit, preview, import and export endpoint policies in Dashboard Policy Studio.
+4. **Planned** — Add a directory comparison mode to the GitHub Action. Include failed files and allowed changes in the job summary.
+5. **Planned** — Open a batch JSON report in the Dashboard and filter by outcome, file and change type without uploading response bodies.
 
 ## Shipped in v0.6
 

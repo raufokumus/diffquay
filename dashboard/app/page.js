@@ -1,4 +1,5 @@
 "use client";
+import PolicyStudio from "./policy-studio";
 import Suites from "./suites";
 import Explorer from "./explorer";
 import Replay from "./replay";
@@ -136,6 +137,12 @@ export default function Page() {
           <button aria-pressed={suites} onClick={() => tab("suites")}>
             Suites
           </button>
+          <button
+            aria-pressed={view === "policy"}
+            onClick={() => tab("policy")}
+          >
+            Policies
+          </button>
         </nav>
         <div className="grow" />
         <button
@@ -155,6 +162,9 @@ export default function Page() {
         <Explorer />
       </div>
       {suites && <Suites />}
+      <div hidden={view !== "policy"}>
+        <PolicyStudio />
+      </div>
       <article hidden={view !== "traffic"}>
         <section>
           <h1>Traffic inspector</h1>
