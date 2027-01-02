@@ -130,7 +130,7 @@ Run `node demo.cjs` from the repository root in a separate terminal to start bot
 New in v0.6.0. Rebuild the dashboard and CLI together or use `docker compose up --build -d --wait`.
 
 1. Open **Suites** and select up to 20 of the latest 300 unmasked GET recordings. Filter by path and check the recording and session IDs. Simulated traffic and writes are excluded.
-2. Name the suite, review the local target and optionally apply a profile under **Rules**. **Save suite** stores a fixed selection, target and rules in SQLite. Create another suite to change them.
+2. Name the suite, review the local target and optionally apply a profile under **Rules**. **Save suite** stores a fixed selection, target and base rules in SQLite. Optionally [pin a policy version](#shared-endpoint-policies) to override the base rules.
 3. Choose **Run suite** to send real GET requests in selection order. Use a test API you control. A replay error leaves the remaining requests in the queue.
 4. Select **Run** and **Compare with** to review two of the latest 30 runs. Each replay checks the original recording. A pass becoming a mismatch is a regression. The reverse is a recovery. Errors are tracked separately. Expand **Findings** for structural details.
 
@@ -221,7 +221,13 @@ Examples use `./diffquay`. In PowerShell use `.\diffquay.exe` and `curl.exe`. In
 
 ### Shared endpoint policies
 
-Open **Dashboard → Policies** to edit a v1 policy locally. Start with **Default rules** or import [the CI example](testdata/ci/batch-policy.json). Add a relative path such as `orders/list.json` and select it to override strict comparison, maximum changes or ignored JSON pointers. Leave the limit blank to inherit it. To clear inherited pointers, choose **Override** and remove all rows. Check **Live JSON** and export `diffquay-policy.json` before refreshing the page. Drafts stay in the current tab and files are processed in the browser.
+Open **Dashboard → Policies** to edit a v1 policy locally. Start with **Default rules** or import [the CI example](testdata/ci/batch-policy.json). Add a relative path such as `orders/list.json` and select it to override strict comparison, maximum changes or ignored JSON pointers. Leave the limit blank to inherit it. To clear inherited pointers, choose **Override** and remove all rows. Export `diffquay-policy.json` for offline checks. Unsaved edits stay in the current tab.
+
+**SQLite library.** Name the policy and choose **Save policy**. Each save appends an immutable revision. Open **Version history** to inspect or export a revision. Restore an older revision with **Save new version**, or change its name to save a copy. A stale save is rejected if another editor saved first. Export your draft, refresh the library and reopen the latest revision before merging edits. The JSON format stays at version 1 across revisions.
+
+**Regression Suites.** Expand **Comparison policy** on a saved suite. Select a revision, map each GET recording to an endpoint key or leave it on **Policy defaults**, then choose **Apply version**. The policy replaces base rules for manual runs, scheduled runs and CI using `--suite` on the same database. New revisions leave pins unchanged. Each recording passes when findings stay within its change limit and the latency check passes. Replay errors still fail. Expand the version in a result to inspect the rules used at run time. Choose **Use original suite rules** and **Detach policy** to revert future runs.
+
+Portable suite v1 bundles cannot carry policy mappings. Export the policy separately. Suite export is blocked while pinned to avoid silently dropping rules. Detaching affects scheduled runs too.
 
 Build the v0.7 preview from `main`. Commit a [versioned policy](testdata/ci/batch-policy.json) alongside the snapshot directories. Each endpoint is identified by its exact response file path relative to either directory. These checks are offline and never send requests.
 

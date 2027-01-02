@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Save named policy revisions in SQLite, restore earlier versions and pin per-request rules to regression suites. Run history preserves applied settings.
+
 - Edit v1 comparison policies in Dashboard Policy Studio with per-endpoint overrides, live JSON validation and local file import and export.
 
 - Share per-endpoint strictness, excluded JSON pointers and limits with `diff --batch --policy`. Inspect resolved settings with `--preview` and download JSON and JUnit artifacts from CI.

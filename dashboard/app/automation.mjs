@@ -1,3 +1,4 @@
+import { bind } from "./policy-store.mjs";
 import { randomUUID } from "node:crypto";
 import { metrics, validLimit } from "./suite-metrics.mjs";
 
@@ -53,11 +54,16 @@ export function claim(db, input, source) {
     if (!suite) return { error: "Suite unavailable.", status: 404 };
     const job = automation(db, id);
     if (job.running) return { error: "Suite already running.", status: 409 };
+    if (action === "bind") {
+      const result = bind(db, suite, input);
+      if (!result.error) db.exec("COMMIT");
+      return result;
+    }
     if (action === "delete") {
       db.prepare(
         "DELETE FROM suite_events WHERE run IN (SELECT id FROM regression_runs WHERE suite=?)",
       ).run(id);
-      for (const table of ["suite_jobs", "regression_runs"])
+      for (const table of ["suite_jobs", "regression_runs", "suite_policies"])
         db.prepare("DELETE FROM " + table + " WHERE suite=?").run(id);
       db.prepare("DELETE FROM regression_suites WHERE id=?").run(id);
       db.exec("COMMIT");

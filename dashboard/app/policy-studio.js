@@ -1,3 +1,4 @@
+import PolicyLibrary from "./policy-library";
 import { useRef, useState } from "react";
 import { Download, Upload, Plus, Trash2, X } from "lucide-react";
 import {
@@ -118,10 +119,17 @@ export default function PolicyStudio() {
           Export JSON
         </button>
       </section>
-      <p>
-        Match snapshots by relative path. Export your draft before reloading the
-        dashboard.
-      </p>
+      <PolicyLibrary
+        doc={doc}
+        disabled={busy}
+        invalid={!!error}
+        replace={(next) => {
+          setDoc(next);
+          select("");
+          setPath("");
+          notify("");
+        }}
+      />
       {message && <p role="alert">{message}</p>}
       <div className="workspace">
         <div>

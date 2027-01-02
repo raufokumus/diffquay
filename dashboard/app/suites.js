@@ -8,16 +8,8 @@ import Rules from "./replay-rules";
 import { defaults } from "./rules.mjs";
 import "./suites.css";
 
-async function request(action, params = {}) {
-  const response = await fetch("/api/suites", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ action, ...params }),
-  });
-  const data = await response.json();
-  if (!response.ok) throw Error(data.error);
-  return data;
-}
+import { request } from "./suite-request";
+import SuitePolicy from "./suite-policy";
 export default function Suites() {
   const [data, set] = useState(null),
     [error, fail] = useState(""),
@@ -344,10 +336,12 @@ function Suite({ suite: s, reload }) {
       </section>
       <p>
         <code>{s.target}</code> · {s.members.length} GET ·{" "}
+        {s.pin ? "Base · " : ""}
         {s.rules.strict ? "Strict" : "Default"} rules{" "}
         {s.rules.ignore.length > 0 && "· Excluded " + s.rules.ignore.join(", ")}
       </p>
       {error && <p role="alert">{error}</p>}
+      <SuitePolicy suite={s} reload={reload} busy={busy} />
       {settings && (
         <Automation
           suite={s}
@@ -496,8 +490,24 @@ function Result({ row }) {
     <div>
       <span className={outcome(row) === "Passed" ? "suiteGood" : "warn"}>
         {outcome(row)}
-        {row.changed > 0 && " · " + row.changed}
+        {row.changed > 0 &&
+          " · " +
+            row.changed +
+            (row.state === "Passed" ? " allowed" : " findings")}
       </span>
+      {row.policy && (
+        <details>
+          <summary>
+            {row.policy.name} v{row.policy.revision}
+          </summary>
+          <p>
+            {row.policy.path || "Defaults"} ·{" "}
+            {row.policy.strict ? "Strict" : "Default"} · Max{" "}
+            {row.policy.maxChanges}
+          </p>
+          <p>Ignored: {row.policy.ignore.join(", ") || "None"}</p>
+        </details>
+      )}
       {row.status && (
         <p>
           {row.status} · {row.ms} ms

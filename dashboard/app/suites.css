@@ -175,3 +175,16 @@
   font-size: 12px;
   border-radius: 6px;
 }
+.suitePolicy {
+  border-block: 1px solid var(--line);
+  padding: 14px 0;
+  margin-block: 16px;
+}
+.suitePolicy summary {
+  cursor: pointer;
+  color: var(--mint);
+  font-weight: bold;
+}
+.suitePolicy .suiteFields {
+  margin: 12px 0;
+}

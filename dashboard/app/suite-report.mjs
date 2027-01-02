@@ -29,6 +29,14 @@ function graph(points, key) {
 function result(r) {
   return [
     outcome(r),
+    r.policy &&
+      r.policy.name +
+        " v" +
+        r.policy.revision +
+        " / " +
+        (r.policy.path || "defaults") +
+        " / max " +
+        r.policy.maxChanges,
     r.status && "HTTP " + r.status,
     value(r.ms, " ms"),
     r.changed > 0 && r.changed + " findings",

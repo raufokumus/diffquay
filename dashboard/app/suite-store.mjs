@@ -1,3 +1,9 @@
+import {
+  initPolicies,
+  library,
+  binding,
+  resolvePolicy,
+} from "./policy-store.mjs";
 import { validLimit } from "./suite-metrics.mjs";
 import { importSuite, exportSuite } from "./suite-transfer.mjs";
 import { localOrigin } from "./guard.mjs";
@@ -18,6 +24,9 @@ export async function suites(db, input, replay, source = "manual") {
  CREATE TABLE IF NOT EXISTS regression_runs(id INTEGER PRIMARY KEY AUTOINCREMENT,suite INTEGER,created TEXT DEFAULT CURRENT_TIMESTAMP,results TEXT);
  CREATE INDEX IF NOT EXISTS regression_history ON regression_runs(suite,id);`);
   const { action, id, name, target, ids, rules } = input || {};
+  initPolicies(db);
+  if (["policyList", "policySave", "policyRead"].includes(action))
+    return library(db, input);
   if (action === "import") return importSuite(db, input.bundle, target);
   const hasRequests = db
     .prepare(
@@ -33,6 +42,7 @@ export async function suites(db, input, replay, source = "manual") {
       .map((s) => ({
         ...s,
         members: JSON.parse(s.members),
+        pin: binding(db, s.id),
         rules: JSON.parse(s.rules),
       }));
     const records = hasRequests
@@ -83,7 +93,13 @@ export async function suites(db, input, replay, source = "manual") {
     .prepare("SELECT * FROM regression_suites WHERE id=?")
     .get(id);
   if (!suite) return bad("Suite unavailable.", 404);
+  if (action === "bind" && target === suite.target)
+    return claim(db, input, source);
   if (action === "export") {
+    if (binding(db, id))
+      return bad(
+        "Portable v1 suites cannot include a policy. Export the policy separately and detach it before exporting this suite.",
+      );
     try {
       return { bundle: exportSuite(db, suite) };
     } catch {
@@ -130,8 +146,16 @@ export async function suites(db, input, replay, source = "manual") {
   if (!job.owner) return job;
   const { limit } = job;
   try {
+    let applied;
+    try {
+      applied = resolvePolicy(db, binding(db, id), members);
+    } catch {
+      return bad("Saved policy unavailable. Check the suite binding.");
+    }
     const results = [];
-    for (const member of members) {
+    for (const [index, member] of members.entries()) {
+      const rule = applied?.[index];
+      const metadata = rule ? { policy: rule } : {};
       try {
         const current = db
           .prepare(`SELECT ${columns} FROM requests WHERE id=? AND ${eligible}`)
@@ -144,7 +168,11 @@ export async function suites(db, input, replay, source = "manual") {
           current.session_id !== member.session_id
         )
           throw Error();
-        const report = await replay(member.id, target, policy);
+        const report = await replay(
+          member.id,
+          target,
+          rule ? { strict: rule.strict, ignore: rule.ignore } : policy,
+        );
         const row = db
           .prepare(
             "SELECT changed,json_extract(payload,'$.after.status') status,json_extract(payload,'$.after.ms') ms FROM reports WHERE id=? AND request_id=?",
@@ -156,10 +184,11 @@ export async function suites(db, input, replay, source = "manual") {
           report,
           limit,
           ...row,
-          state: row.changed ? "Changed" : "Passed",
+          ...metadata,
+          state: row.changed > (rule?.maxChanges ?? 0) ? "Changed" : "Passed",
         });
       } catch {
-        results.push({ id: member.id, state: "Error", limit });
+        results.push({ id: member.id, state: "Error", limit, ...metadata });
       }
     }
     return await complete(db, id, results, source, job.notify);
