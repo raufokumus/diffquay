@@ -1,3 +1,4 @@
+import { childEnv } from "./child-env.mjs";
 import { execFileSync } from "node:child_process";
 import { localOrigin } from "./guard.mjs";
 import { initial } from "./policy.mjs";
@@ -60,10 +61,7 @@ function portable(bundle, target, limit) {
     process.env.DIFFQUAY_BIN ||
       (process.platform === "win32" ? "../diffquay.exe" : "../diffquay"),
   );
-  const env = { ...process.env };
-  delete env.DIFFQUAY_WEBHOOK_URL;
-  delete env.DIFFQUAY_GITHUB_TOKEN;
-  delete env.DIFFQUAY_DB;
+  const env = childEnv();
   const p = bundle.policy;
   const results = bundle.requests.map((before, i) => {
     const path = p?.mapping[i] ?? "";

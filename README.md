@@ -10,7 +10,20 @@
 
 **Catch API regressions even when every request returns HTTP 200.** Record a local API, group GET requests into a suite and replay them against the next build. Compare JSON structure, track latency and run the same suite in GitHub Actions without copying a database.
 
-[Latest stable download](https://github.com/raufokumus/diffquay/releases/latest) · [v0.6.0 release notes](releases/v0.6.0.md) · [Quick start](#quick-start) · [Regression suites](#regression-suites) · [GitHub Action](#diffquay-github-action) · [CLI](#cli-reference) · [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md) · [MIT](LICENSE)
+[Latest stable download](https://github.com/raufokumus/diffquay/releases/latest) · [v0.7.0 release notes](releases/v0.7.0.md) · [Quick start](#quick-start) · [Regression suites](#regression-suites) · [GitHub Action](#diffquay-github-action) · [CLI](#cli-reference) · [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md) · [MIT](LICENSE)
+
+## What's new in v0.7.0
+
+Decide which changes should fail a build, then inspect the result down to a single endpoint. In this example both endpoints return HTTP 200. The users response has two unexpected changes against an allowance of one. The suite drops from 100% to 50% passing.
+
+![Save a policy in Policy Studio, import a CI report and isolate a regression in the users endpoint](dashboard/ci-demo.gif)
+
+The demo uses synthetic local responses and example timestamps. Try the same workflow with your own test API.
+
+1. **Define the rules.** Import the [sample policy](testdata/ci/batch-policy.json) in **Policies**. Adjust strictness, ignored JSON pointers and the maximum number of changes. Save a named revision in the [SQLite library](#shared-endpoint-policies).
+2. **Pin and share.** In **Suites**, map each GET recording to a rule, apply the revision and export a [portable v2 bundle](testdata/ci/store.v2.suite.json). A later policy edit leaves the suite pinned.
+3. **Run in CI.** The [GitHub Action](#diffquay-github-action) runs v1 and v2 bundles without SQLite and writes JSON, Markdown and JUnit. For offline fixtures, use [batch policies](#shared-endpoint-policies) instead.
+4. **Review a regression.** Open [CI reports](#ci-report-explorer), import the artifact ZIP or [connect GitHub](#github-actions-sync). Compare branch and commit results, inspect PR regressions and filter pass rate, mean latency and P95 by path.
 
 ## From a passing suite to a regression
 
@@ -127,7 +140,7 @@ Run `node demo.cjs` from the repository root in a separate terminal to start bot
 
 ## Regression suites
 
-New in v0.6.0. Rebuild the dashboard and CLI together or use `docker compose up --build -d --wait`.
+Rebuild the dashboard and CLI together or use `docker compose up --build -d --wait`.
 
 1. Open **Suites** and select up to 20 of the latest 300 unmasked GET recordings. Filter by path and check the recording and session IDs. Simulated traffic and writes are excluded.
 2. Name the suite, review the local target and optionally apply a profile under **Rules**. **Save suite** stores a fixed selection, target and base rules in SQLite. Optionally [pin a policy version](#shared-endpoint-policies) to override the base rules.
@@ -166,10 +179,10 @@ The [composite action](action.yml) builds the CLI and runs a bundle on a Linux r
     bundle: tests/store.suite.json
     target: http://127.0.0.1:4000
     limit-ms: '5000'
-- uses: actions/upload-artifact@v4
+- uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
   if: always() && steps.regression.outputs.results != ''
   with:
-    name: regression-results
+    name: diffquay-suite
     path: ${{ steps.regression.outputs.results }}
 ```
 
@@ -250,7 +263,7 @@ Open **Dashboard → Policies** to edit a v1 policy locally. Start with **Defaul
 
 Use [Portable Suites v2](#portable-suites) to share a pinned policy without detaching it or altering scheduled runs.
 
-Build the v0.7 preview from `main`. Commit a [versioned policy](testdata/ci/batch-policy.json) alongside the snapshot directories. Each endpoint is identified by its exact response file path relative to either directory. These checks are offline and never send requests.
+Commit a [versioned policy](testdata/ci/batch-policy.json) alongside the snapshot directories. Each endpoint is identified by its exact response file path relative to either directory. These checks are offline and never send requests.
 
 ```json
 {
@@ -284,11 +297,11 @@ The preview checks file names and prints effective rules as JSON without parsing
 
 Omitted endpoint fields inherit their defaults. Duplicate keys, unknown settings and paths absent from both directories are errors. Keep the policy outside the snapshot directories. Do not mix `--policy` with `--profile`, `--strict`, `--ignore` or `--allow-changes`.
 
-The [JSON comparison workflow](.github/workflows/comparison.yml) runs the example in its own job and uploads the plan, report and JUnit XML. In other CI systems run the built CLI directly and preserve its exit code. Review policy changes alongside fixture updates. The published v0.6.0 Marketplace Action supports HTTP suites only.
+The [JSON comparison workflow](.github/workflows/comparison.yml) runs the example in its own job and uploads the plan, report and JUnit XML. In other CI systems run the built CLI directly and preserve its exit code. Review policy changes alongside fixture updates. The composite Action runs HTTP suites. Use the CLI for directory comparisons.
 
 ### Batch checks in CI
 
-**v0.7 preview** · Build from `main` to try this with the included fixtures.
+Use the v0.7.0 CLI or build from this checkout to try the included fixtures.
 
 ```sh
 go build -o diffquay .

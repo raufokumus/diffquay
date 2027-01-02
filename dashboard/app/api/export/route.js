@@ -1,3 +1,4 @@
+import { childEnv } from "../../child-env.mjs";
 import { suiteReport } from "../../suite-report.mjs";
 import { guard } from "../../guard.mjs";
 import { DatabaseSync } from "node:sqlite";
@@ -7,8 +8,7 @@ import { chromium } from "playwright-core";
 import { render } from "../../export.mjs";
 async function pdf(html) {
   const executablePath = process.env.DIFFQUAY_BROWSER;
-  const env = { ...process.env };
-  delete env.DIFFQUAY_GITHUB_TOKEN;
+  const env = childEnv();
   const browser = await chromium.launch(
     executablePath
       ? { executablePath, env }

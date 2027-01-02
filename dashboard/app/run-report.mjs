@@ -1,3 +1,4 @@
+import { childEnv } from "./child-env.mjs";
 import { ruleArgs } from "./rules.mjs";
 import { resolve } from "node:path";
 import { execFile } from "node:child_process";
@@ -15,9 +16,7 @@ export async function runReport(
       (process.platform === "win32" ? "../diffquay.exe" : "../diffquay"),
   );
   const stdout = await new Promise((resolve, reject) => {
-    const env = { ...process.env };
-    delete env.DIFFQUAY_WEBHOOK_URL;
-    delete env.DIFFQUAY_GITHUB_TOKEN;
+    const env = childEnv();
     const child = execFile(
       bin,
       [

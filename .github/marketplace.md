@@ -4,21 +4,25 @@ Check a local API against a portable suite of GET recordings. Catch changed JSON
 
 ## Quick start
 
-Use a GitHub-hosted Ubuntu runner. Check out your project, start a disposable test API on loopback and wait for it to become ready. Then add these steps. Replace the sample path and target with your own. The sample references the parent project. Pin a reviewed commit SHA for production.
+Use a GitHub-hosted Ubuntu runner. Check out your project, start a disposable test API on loopback and wait for it to become ready. Then add these steps. Replace the sample path and target with your own. Pin a reviewed commit SHA for production.
 
 ```yaml
-- uses: raufokumus/diffquay@main
+- uses: raufokumus/diffquay-action@main
   id: checks
   with:
     bundle: tests/store.suite.json
     target: http://127.0.0.1:4000
     limit-ms: '500'
-- uses: actions/upload-artifact@v6
+- uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
   if: always() && steps.checks.outputs.results != ''
   with:
-    name: diffquay-results
+    name: diffquay-suite
     path: ${{ steps.checks.outputs.results }}
 ```
+
+## Policy-aware checks in v0.7.0
+
+Export a pinned suite from **DiffQuay → Suites** or adapt [the v2 example](testdata/ci/store.v2.suite.json). Each GET maps to an endpoint key or inherits the policy defaults. The report distinguishes an allowed change from a regression. A replay error or a response over the latency limit still fails the check. Existing v1 suites keep their original rules.
 
 ## Inputs
 

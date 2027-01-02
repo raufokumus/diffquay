@@ -8,7 +8,7 @@ Do not post findings, reproduction steps, credentials or recordings in public is
 
 ## Scope
 
-Security reports are welcome for v0.5.0 and v0.6.0. Please indicate whether the issue also occurs on `main`. Older previews have no separate patch branch.
+Security reports are welcome for v0.5.0, v0.6.0 and v0.7.0. Please indicate whether the issue also occurs on `main`. Older previews have no separate patch branch.
 
 ## Operating safely
 
@@ -19,6 +19,9 @@ Security reports are welcome for v0.5.0 and v0.6.0. Please indicate whether the 
 - Verify release checksums before extraction. The CLI archives are unsigned. See the [review](REVIEW.md) for residual risks.
 
 ## Automation and CI
+
+- Limit `DIFFQUAY_GITHUB_TOKEN` to Actions read on the intended repositories. Configure it on the local dashboard server only. Anyone with access to the dashboard can request reports within that token's scope. Disconnecting stops browser polling. Remove the server variable or revoke the token to withdraw access.
+- Treat imported suites and artifacts as untrusted. A policy can relax checks. Review the complete embedded policy and mappings before running it. CI reports include GET paths, policy names and branch metadata. Keep artifacts private when these identifiers are sensitive. Clear browser site storage when retiring a dashboard.
 
 - Review imported paths, field keys and ignore rules. Use disposable loopback targets. A scheduled GET can still change state. Stop the scheduler before restoring a database and check saved schedules before restarting.
 - Set `DIFFQUAY_WEBHOOK_URL` only for trusted destinations. Treat its entire value as a secret. The receiver gets aggregate metrics and numeric IDs. Delivery is unsigned and does not follow redirects.

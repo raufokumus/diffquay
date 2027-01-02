@@ -2,7 +2,7 @@ name: diffquay
 services:
   dashboard:
     build: .
-    image: diffquay-local:0.6.0
+    image: diffquay-local:0.7.0
     environment:
       - DIFFQUAY_WEBHOOK_URL
       - DIFFQUAY_GITHUB_TOKEN
@@ -17,7 +17,7 @@ services:
       timeout: 5s
       retries: 6
   scheduler:
-    image: diffquay-local:0.6.0
+    image: diffquay-local:0.7.0
     pull_policy: never
     init: true
     restart: unless-stopped
@@ -31,7 +31,7 @@ services:
         condition: service_healthy
     command: ["node","app/suite-runner.mjs","worker"]
   demo:
-    image: diffquay-local:0.6.0
+    image: diffquay-local:0.7.0
     pull_policy: never
     network_mode: service:dashboard
     depends_on:

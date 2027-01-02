@@ -1,3 +1,4 @@
+import { childEnv } from "./child-env.mjs";
 import { execFile } from "node:child_process";
 import { resolve } from "node:path";
 const send = (d, status = 200) =>
@@ -8,8 +9,7 @@ export function explore(q) {
       (process.platform === "win32" ? "../diffquay.exe" : "../diffquay"),
   );
   return new Promise((done) => {
-    const env = { ...process.env };
-    delete env.DIFFQUAY_GITHUB_TOKEN;
+    const env = childEnv();
     const child = execFile(
       bin,
       ["explore"],

@@ -10,7 +10,7 @@ tracked = set(subprocess.check_output(
 ).splitlines())
 files = {"action.yml", "LICENSE", "go.mod", "go.sum", "testdata/ci/store.suite.json", "testdata/ci/store.v2.suite.json"}
 files.update(f for f in tracked if "/" not in f and f.endswith(".go") and not f.endswith("_test.go"))
-for module in ("automation", "guard", "policy", "policy-store", "rules", "run-report", "suite-format",
+for module in ("automation", "child-env", "guard", "policy", "policy-store", "rules", "run-report", "suite-format",
                "suite-summary", "suite-metrics", "suite-runner", "suite-store", "suite-transfer"):
     files.add(f"dashboard/app/{module}.mjs")
 if len(sys.argv) != 2 or not files.issubset(tracked):

@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## [0.7.0](releases/v0.7.0.md)
+
+- Restrict credentials passed to CLI and PDF subprocesses and check Action bundle paths using the runner platform separator.
 
 - Connect a GitHub repository to CI Report Explorer, sync Actions artifacts while the dashboard is open and track PR regressions against target commits.
 

@@ -1,4 +1,4 @@
-# DiffQuay v0.6.0 security and regression review
+# DiffQuay v0.7.0 security and regression review
 
 ## Scope and evidence
 
@@ -13,11 +13,17 @@ This source review covers the local replay engine, dashboard routes, portable su
 | Reporting | HTML encodes dynamic text. The PDF renderer runs offline with JavaScript disabled. The selected baseline must belong to the same suite. | [Report tests](dashboard/suite-metrics.test.mjs), [export tests](dashboard/export.test.mjs) |
 | Supply chain | External actions in workflows and the composite Action use exact revisions. The Action checks the resolved bundle path against the checkout. Draft publication permissions are scoped to a dedicated job. | [Suite smoke workflow](.github/workflows/suite.yml), [package workflow](.github/workflows/verify.yml) |
 
+## v0.7 controls
+
+- [Portable replay](portable_report_test.go) accepts structural GET baselines on loopback. Versioned policies have explicit mappings and immutable local revisions. [Transfer tests](dashboard/suite-transfer.test.mjs) cover malformed input and conflicts. [Runner tests](.github/release-test.mjs) exercise v1 and v2 with Node SQLite disabled.
+- [GitHub sync](dashboard/github-sync.test.mjs) validates repository and artifact identifiers, limits response size, separates authenticated API calls from signed downloads and checks run metadata. [CI imports](dashboard/ci-report.test.mjs) reject ambiguous archives and inconsistent totals. Reports are not signed. A trusted repository and an independently reviewed workflow are still required.
+- [Subprocess tests](dashboard/child-env.test.mjs) check case-insensitive removal of dashboard, webhook and common CI credentials from the environment passed to the CLI and PDF browser. This is defense in depth. Do not run untrusted executables.
+
 ## Release checks
 
-- Windows local run with Go 1.27.5 and Node 24. Module verification, three shuffled Go test runs, Go vet, the Dashboard tests, the production build and the CLI compatibility tests passed. Go statement coverage was 80.2%.
+- Windows local run with Go 1.27.5 and Node 24. Module verification, three shuffled Go test runs, Go vet, the Dashboard tests, the production build and the CLI compatibility tests passed. Go statement coverage was 82.0%.
 - Local govulncheck and npm audit reported no findings at review time. These checks cover known dependency issues within their respective scopes. They do not cover every OS package in the Docker image.
-- The browser walkthrough imported a synthetic suite and confirmed a type regression on the second run. The packaged Compose demo returned two passes. The Linux CI job also runs Go's race detector.
+- The browser walkthrough reviews local sample reports and isolates changes over budget. The Linux CI job also runs Go's race detector.
 - Check the GitHub jobs for native archive tests on Windows x64, Linux x64 and macOS ARM64. Linux ARM64 and macOS Intel archives receive cross-build and metadata checks only.
 
 ## Remaining risks

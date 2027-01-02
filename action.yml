@@ -3,10 +3,10 @@ author: raufokumus
 branding:
   icon: check-circle
   color: green
-description: Replay a portable GET suite against a loopback API and generate JSON and JUnit results.
+description: Replay GET suites with per-endpoint policies and report regressions in Markdown, JSON and JUnit.
 inputs:
   bundle:
-    description: Path to the suite JSON in the checkout
+    description: Path to a v1 or policy-aware v2 suite JSON in the checkout
     required: true
   target:
     description: Local HTTP origin with port
@@ -48,7 +48,7 @@ runs:
           const root = fs.realpathSync(process.env.GITHUB_WORKSPACE)
           const file = fs.realpathSync(process.env.SUITE_FILE)
           const rel = path.relative(root, file)
-          if (!rel || rel.startsWith('../') || rel === '..' || path.isAbsolute(rel) || !fs.statSync(file).isFile()) throw Error()
+          if (!rel || rel.startsWith('..' + path.sep) || rel === '..' || path.isAbsolute(rel) || !fs.statSync(file).isFile()) throw Error()
         } catch {
           console.error('Expected a suite file inside the checked-out workspace.')
           process.exit(2)
