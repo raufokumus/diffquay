@@ -54,7 +54,7 @@ export function serialize(doc) {
   return text;
 }
 
-export function parsePolicy(text) {
+export function parseUnique(text, integers = false) {
   size(text);
   let doc;
   try {
@@ -85,9 +85,13 @@ export function parsePolicy(text) {
       }
       continue;
     }
-    if (!/^\d+$/.test(token))
+    if (integers && !/^\d+$/.test(token))
       throw Error("Use unsigned integer literals for version and limits.");
   }
+  return doc;
+}
+export function parsePolicy(text) {
+  const doc = parseUnique(text, true);
   serialize(doc);
   return doc;
 }

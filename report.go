@@ -6,6 +6,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"os"
 	"sort"
 	"strconv"
@@ -63,6 +64,12 @@ func saveReplay(db *sql.DB, id int64, e *engine) (int64, error) {
 	return result.LastInsertId()
 }
 func reportCommand(args []string) int {
+	if len(args) == 2 && args[0] == "--portable" {
+		if err := portableReport(args[1], os.Stdin, os.Stdout); err != nil {
+			return fail(err)
+		}
+		return 0
+	}
 	if len(args) < 3 {
 		return fail(errors.New("usage: diffquay report DB REQUEST_ID TARGET [--strict] [--ignore /path] [--write METHOD]"))
 	}
@@ -106,4 +113,34 @@ func reportCommand(args []string) int {
 	}
 	fmt.Println(saved)
 	return 0
+}
+
+// portableReport handles one validated GET and returns only comparison metrics.
+func portableReport(target string, in io.Reader, out io.Writer) error {
+	e, err := newEngine(target)
+	if err != nil {
+		return err
+	}
+	const max = 2 << 20
+	raw, err := io.ReadAll(io.LimitReader(in, max+1))
+	var input struct {
+		Before sample          `json:"before"`
+		Rules  json.RawMessage `json:"rules"`
+	}
+	if err != nil || len(raw) > max || json.Unmarshal(raw, &input) != nil || input.Before.Method != "GET" || input.Before.Status < 200 || input.Before.Status > 599 || !validURI(input.Before.URI) {
+		return errors.New("invalid portable recording")
+	}
+	config, err := endpointRules(input.Rules, endpointPolicy{})
+	if err != nil {
+		return err
+	}
+	after, _, err := e.repeat(input.Before)
+	if err != nil {
+		return errors.New("portable replay failed")
+	}
+	changes, err := config.rules.changes(input.Before, after)
+	if err != nil {
+		return err
+	}
+	return json.NewEncoder(out).Encode(map[string]any{"status": after.Status, "ms": after.Millis, "changed": len(changes)})
 }

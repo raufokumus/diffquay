@@ -54,6 +54,8 @@ export function library(db, input) {
         "Name in use or newer revision available. Refresh the library and reopen the latest version.",
         409,
       );
+    if (latest?.revision >= 2147483647)
+      return bad("Revision limit reached. Save a copy under a new name.", 409);
     const id = db
       .prepare(
         "INSERT INTO policy_versions(name,revision,document) VALUES(?,?,?)",

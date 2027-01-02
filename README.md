@@ -142,14 +142,18 @@ In **Suites**, choose a group and select **Export JSON**. On another installatio
 
 The [example file](testdata/ci/store.suite.json) uses `diffquay.suite` version 1. It contains 1–20 GET requests, expected statuses, structural response shapes and comparison rules. Omit `shape` for no body. Use `"shape": null` for JSON null. Scalar values become type placeholders. Files are limited to 1 MiB and 64 levels of shape nesting. Targets, response time limits, history, schedules and webhook destinations stay local. Review paths, names and field keys before sharing.
 
+With a pinned policy, **Export JSON v2** includes the policy name, source revision, complete v1 policy document and a mapping in request order. An empty mapping entry selects policy defaults. Review all policy keys and JSON pointers, including unused rules, before sharing. Importing reuses an identical local revision or creates a separate policy when the name conflicts. Original suite rules remain available if you detach the policy. Without a pin, export stays on v1.
+
+The [v2 example](testdata/ci/store.v2.suite.json) allows one type change in the users response. Change `maxChanges` to 0 to see the check fail.
+
 From the repository root, build the CLI and start the demo with `node demo.cjs`. In another terminal run
 
 ```sh
 cd dashboard
-node app/suite-runner.mjs run --bundle ../testdata/ci/store.suite.json --target http://127.0.0.1:4000 --limit 5000
+node app/suite-runner.mjs run --bundle ../testdata/ci/store.v2.suite.json --target http://127.0.0.1:4000 --limit 5000
 ```
 
-Bundle runs use a temporary database removed after execution. They do not use your saved history. Use either `--suite` or `--bundle`.
+Bundle runs stream each structural recording to the Go CLI over stdin. They require no SQLite database or Node SQLite module and never write history. Use a CLI built from the same checkout. Use either `--suite` or `--bundle`.
 
 ### DiffQuay GitHub Action
 
@@ -169,7 +173,7 @@ The [composite action](action.yml) builds the CLI and runs a bundle on a Linux r
     path: ${{ steps.regression.outputs.results }}
 ```
 
-Use a reviewed commit SHA in place of `main` for reproducible builds. The action sets up Node 24 and Go, writes a step summary and exposes `results` and `exit-code`. A failed check fails the step. Completed runs include `summary.json` and `junit.xml`. Invalid inputs may produce only an error summary. Use a disposable local API with trusted fixtures. Even GET requests can have side effects.
+Use a reviewed commit SHA in place of `main` for reproducible builds. The action sets up Node 24 and Go, writes a step summary and exposes `results` and `exit-code`. A failed check fails the step. Completed runs include `summary.json`, `summary.md` and `junit.xml`. In pull request checks, open the workflow summary for expected and actual status, duration, findings versus allowance, mapped policy and strict mode per request. Failed requests add check annotations. No PR comment or write permission is needed. Reports include GET paths and policy labels. They omit response bodies. Invalid inputs may produce only an error summary. Use a disposable local API with trusted fixtures. Even GET requests can have side effects.
 
 ### Schedule a suite
 
@@ -227,7 +231,7 @@ Open **Dashboard → Policies** to edit a v1 policy locally. Start with **Defaul
 
 **Regression Suites.** Expand **Comparison policy** on a saved suite. Select a revision, map each GET recording to an endpoint key or leave it on **Policy defaults**, then choose **Apply version**. The policy replaces base rules for manual runs, scheduled runs and CI using `--suite` on the same database. New revisions leave pins unchanged. Each recording passes when findings stay within its change limit and the latency check passes. Replay errors still fail. Expand the version in a result to inspect the rules used at run time. Choose **Use original suite rules** and **Detach policy** to revert future runs.
 
-Portable suite v1 bundles cannot carry policy mappings. Export the policy separately. Suite export is blocked while pinned to avoid silently dropping rules. Detaching affects scheduled runs too.
+Use [Portable Suites v2](#portable-suites) to share a pinned policy without detaching it or altering scheduled runs.
 
 Build the v0.7 preview from `main`. Commit a [versioned policy](testdata/ci/batch-policy.json) alongside the snapshot directories. Each endpoint is identified by its exact response file path relative to either directory. These checks are offline and never send requests.
 

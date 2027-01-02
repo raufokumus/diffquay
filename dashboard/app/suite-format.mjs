@@ -1,3 +1,4 @@
+import { serialize, parseUnique } from "./policy.mjs";
 import { profileNameOK, ruleError } from "./rules.mjs";
 export const maxBytes = 1024 * 1024;
 function check(ok) {
@@ -74,10 +75,17 @@ function normalize(row) {
   };
 }
 export function portableSuite(data) {
-  fields(data, ["version", "kind", "name", "rules", "requests"]);
+  fields(data, [
+    "version",
+    "kind",
+    "name",
+    "rules",
+    "requests",
+    ...(data?.version === 2 ? ["policy"] : []),
+  ]);
   const { version, kind, name, rules, requests } = data;
   check(
-    version === 1 &&
+    (version === 1 || version === 2) &&
       kind === "diffquay.suite" &&
       profileNameOK(name) &&
       !ruleError(rules) &&
@@ -92,6 +100,28 @@ export function portableSuite(data) {
     rules,
     requests: requests.map(normalize),
   };
+  if (version === 2) {
+    fields(data.policy, ["name", "revision", "doc", "mapping"]);
+    const { name, revision, doc, mapping } = data.policy;
+    check(
+      profileNameOK(name) &&
+        name.trim() === name &&
+        Number.isSafeInteger(revision) &&
+        revision > 0 &&
+        revision <= 2147483647,
+    );
+    serialize(doc);
+    check(
+      Array.isArray(mapping) &&
+        mapping.length === requests.length &&
+        mapping.every(
+          (k) =>
+            typeof k === "string" &&
+            (k === "" || Object.hasOwn(doc.endpoints, k)),
+        ),
+    );
+    clean.policy = { name, revision, doc, mapping };
+  }
   if (new TextEncoder().encode(JSON.stringify(clean)).length > maxBytes)
     throw Error("Suite exceeds 1 MiB.");
   return clean;
@@ -104,7 +134,7 @@ export function parseSuite(text) {
     throw Error("Expected a JSON file up to 1 MiB.");
   let data;
   try {
-    data = JSON.parse(text);
+    data = parseUnique(text);
   } catch {
     throw Error("Cannot parse suite JSON.");
   }

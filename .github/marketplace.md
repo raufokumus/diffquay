@@ -24,15 +24,15 @@ Use a GitHub-hosted Ubuntu runner. Check out your project, start a disposable te
 
 | Input | Required | Meaning |
 | --- | --- | --- |
-| `bundle` | Yes | Path within the checkout to a version 1 [suite JSON](testdata/ci/store.suite.json). Up to 20 GET requests and 1 MiB. |
+| `bundle` | Yes | Path within the checkout to a [v1 suite](testdata/ci/store.suite.json) or [v2 suite with a pinned policy](testdata/ci/store.v2.suite.json). Up to 20 GET requests and 1 MiB. |
 | `target` | Yes | HTTP origin on localhost or 127.0.0.1 with an explicit port. |
 | `limit-ms` | No | Integer from 1 to 60000. A response over this limit fails. Omit for no latency check. |
 
 ## Outputs
 
-- `results` points to a temporary directory with `summary.json` and, for completed runs, `junit.xml`.
+- `results` points to a temporary directory with `summary.json`, `summary.md` and, for completed runs, `junit.xml`.
 - `exit-code` reports runner outcome. A pass returns 0, a regression 1 and a runner error 2. Setup and path validation can fail before outputs exist.
 
-The Action sets up Node 24 and Go and compiles the included CLI. It needs network access for tooling and Go dependencies. It uses a temporary database. No API keys or extra GitHub token permissions are required. Use trusted bundles and a disposable service. Even GET requests can change state. Review paths and field names before committing fixtures.
+The Action sets up Node 24 and Go and compiles the included CLI. It needs network access for tooling and Go dependencies. Bundles run without SQLite. PR checks show the pinned revision, mapped rule, HTTP statuses, timing and allowed or failing changes per GET in the workflow summary. Failed requests add annotations. Paths and policy labels are visible in reports. Response bodies are omitted. No API keys or extra GitHub token permissions are required. Use trusted bundles and a disposable service. Even GET requests can change state. Review paths and field names before committing fixtures.
 
 [Dashboard and suite export](https://github.com/raufokumus/diffquay#portable-suites) · [Report a security concern](https://github.com/raufokumus/diffquay/blob/main/SECURITY.md) · [MIT license](LICENSE)

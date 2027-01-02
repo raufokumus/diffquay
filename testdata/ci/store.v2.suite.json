@@ -1,0 +1,51 @@
+{
+  "kind": "diffquay.suite",
+  "version": 2,
+  "name": "Store smoke tests",
+  "rules": {
+    "strict": true,
+    "ignore": []
+  },
+  "requests": [
+    {
+      "method": "GET",
+      "uri": "/api/version",
+      "status": 200,
+      "shape": {
+        "version": ""
+      }
+    },
+    {
+      "method": "GET",
+      "uri": "/api/users",
+      "status": 200,
+      "shape": {
+        "full_name": "",
+        "balance": 0
+      }
+    }
+  ],
+  "policy": {
+    "name": "Store checks",
+    "revision": 3,
+    "doc": {
+      "version": 1,
+      "defaults": {
+        "strict": true,
+        "maxChanges": 0
+      },
+      "endpoints": {
+        "users.json": {
+          "maxChanges": 1,
+          "ignore": [
+            "/updatedAt"
+          ]
+        }
+      }
+    },
+    "mapping": [
+      "",
+      "users.json"
+    ]
+  }
+}

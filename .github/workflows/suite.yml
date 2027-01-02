@@ -17,9 +17,21 @@ jobs:
       - uses: ./
         id: store
         with:
-          bundle: testdata/ci/store.suite.json
+          bundle: testdata/ci/store.v2.suite.json
           target: http://127.0.0.1:4000
           limit-ms: '5000'
+      - name: Verify embedded policy and report
+        env:
+          RESULTS: ${{ steps.store.outputs.results }}
+        run: |
+          node <<'JS'
+          const fs = require('node:fs'), assert = require('node:assert/strict')
+          const dir = process.env.RESULTS
+          const report = JSON.parse(fs.readFileSync(dir + '/summary.json'))
+          assert.equal(report.policy.revision, 3)
+          assert.equal(report.requests[1].changed, 1)
+          assert.match(fs.readFileSync(dir + '/summary.md', 'utf8'), /Allowed/)
+          JS
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         if: always() && steps.store.outputs.results != ''
         with:

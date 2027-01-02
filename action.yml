@@ -16,7 +16,7 @@ inputs:
     default: ''
 outputs:
   results:
-    description: Directory containing summary.json and junit.xml
+    description: Directory containing summary.json, summary.md and junit.xml
     value: ${{ steps.replay.outputs.results }}
   exit-code:
     description: Zero for pass, one for regression, two for replay or input error
@@ -67,10 +67,6 @@ runs:
         if [[ ! -s "$work/results/summary.json" ]]; then
           echo '{"status":"error"}' > "$work/results/summary.json"
         fi
-        cat "$work/results/summary.json"
-        node - "$work/results/summary.json" >> "$GITHUB_STEP_SUMMARY" <<'JS'
-        const data = require(process.argv[2])
-        console.log("### DiffQuay · " + data.status)
-        if (data.total) console.log(data.passed + "/" + data.total + " passed · " + data.slow + " slow · " + data.errors + " errors · P95 " + (data.p95 == null ? "unavailable" : data.p95 + " ms"))
-        JS
+        node "$GITHUB_ACTION_PATH/dashboard/app/suite-summary.mjs" "$work/results/summary.json" > "$work/results/summary.md"
+        cat "$work/results/summary.md" >> "$GITHUB_STEP_SUMMARY"
         exit "$code"

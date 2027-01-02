@@ -28,7 +28,13 @@ export default function SuiteFiles({ suite, request, reload, children }) {
     change("");
     perform(async () => {
       if (f.size > maxBytes) throw Error("Suite exceeds 1 MiB.");
-      set(parseSuite(await f.text()));
+      set(
+        parseSuite(
+          new TextDecoder("utf-8", { fatal: true }).decode(
+            await f.arrayBuffer(),
+          ),
+        ),
+      );
     });
   }
   function download() {
@@ -69,7 +75,7 @@ export default function SuiteFiles({ suite, request, reload, children }) {
         {suite && !bundle && (
           <button disabled={busy} onClick={download}>
             <Download />
-            Export JSON
+            Export JSON {suite.pin ? "v2" : "v1"}
           </button>
         )}
         <span>Review paths, field names and rules before sharing.</span>
@@ -77,9 +83,17 @@ export default function SuiteFiles({ suite, request, reload, children }) {
       {error && <p role="alert">{error}</p>}
       {bundle && (
         <div className="suiteBox">
-          <h2>Import preview</h2>
+          <h2>Import preview · v{bundle.version}</h2>
+          {bundle.policy && (
+            <details>
+              <summary>
+                Included policy · {bundle.policy.name} v{bundle.policy.revision}
+              </summary>
+              <pre>{JSON.stringify(bundle.policy.doc, null, 2)}</pre>
+            </details>
+          )}
           <p>
-            {bundle.requests.length} GET ·{" "}
+            {bundle.requests.length} GET · Base ·{" "}
             {bundle.rules.strict ? "Strict" : "Default"} rules ·{" "}
             {bundle.rules.ignore.length
               ? "Excluded " + bundle.rules.ignore.join(", ")
@@ -88,7 +102,9 @@ export default function SuiteFiles({ suite, request, reload, children }) {
           <div className="suiteList">
             {bundle.requests.map((r, i) => (
               <p key={i}>
-                <b>GET</b> <code>{r.uri}</code> · HTTP {r.status}
+                <b>GET</b> <code>{r.uri}</code> · HTTP {r.status}{" "}
+                {bundle.policy &&
+                  " · " + (bundle.policy.mapping[i] || "Policy defaults")}
               </p>
             ))}
           </div>

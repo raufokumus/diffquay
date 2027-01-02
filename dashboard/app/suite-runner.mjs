@@ -1,23 +1,18 @@
-import { tmpdir } from "node:os";
+import { execFileSync } from "node:child_process";
+import { localOrigin } from "./guard.mjs";
+import { initial } from "./policy.mjs";
 import { maxBytes, parseSuite } from "./suite-format.mjs";
-import { DatabaseSync } from "node:sqlite";
-import {
-  existsSync,
-  writeFileSync,
-  statSync,
-  readFileSync,
-  mkdtempSync,
-  rmSync,
-} from "node:fs";
+
+import { existsSync, writeFileSync, statSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { setTimeout as wait } from "node:timers/promises";
 import { suites } from "./suite-store.mjs";
 import { runReport } from "./run-report.mjs";
-import { initAutomation } from "./automation.mjs";
-import { outcome } from "./suite-metrics.mjs";
+import { initAutomation, summary } from "./automation.mjs";
+import { outcome, validLimit } from "./suite-metrics.mjs";
 
-let file = resolve(process.env.DIFFQUAY_DB || "../diffquay.db");
+const file = resolve(process.env.DIFFQUAY_DB || "../diffquay.db");
 const replay = (...args) => runReport(file, ...args);
 
 function junit({ summary: s, results }) {
@@ -60,9 +55,76 @@ async function tick(db) {
   }
 }
 
+function portable(bundle, target, limit) {
+  const bin = resolve(
+    process.env.DIFFQUAY_BIN ||
+      (process.platform === "win32" ? "../diffquay.exe" : "../diffquay"),
+  );
+  const env = { ...process.env };
+  delete env.DIFFQUAY_WEBHOOK_URL;
+  delete env.DIFFQUAY_DB;
+  const p = bundle.policy;
+  const results = bundle.requests.map((before, i) => {
+    const path = p?.mapping[i] ?? "";
+    const {
+      strict,
+      ignore,
+      maxChanges = 0,
+    } = p
+      ? { ...initial.defaults, ...p.doc.defaults, ...p.doc.endpoints[path] }
+      : bundle.rules;
+    const row = {
+      id: i + 1,
+      uri: before.uri,
+      expected: before.status,
+      limit,
+      path,
+      maxChanges,
+      strict,
+      excluded: ignore.length,
+    };
+    try {
+      const { status, ms, changed } = JSON.parse(
+        execFileSync(bin, ["report", "--portable", target], {
+          input: JSON.stringify({ before, rules: { strict, ignore } }),
+          timeout: 16000,
+          env,
+          windowsHide: true,
+          stdio: ["pipe", "pipe", "pipe"],
+        }),
+      );
+      if (
+        ![status, ms, changed].every((n) => Number.isSafeInteger(n) && n >= 0)
+      )
+        throw Error();
+      return {
+        ...row,
+        status,
+        ms,
+        changed,
+        state: changed > maxChanges ? "Changed" : "Passed",
+      };
+    } catch {
+      return { ...row, state: "Error" };
+    }
+  });
+  const stats = summary("portable", null, results, "ci");
+  return {
+    results,
+    delivery: "off",
+    summary: {
+      ...stats,
+      version: bundle.version,
+      ...(p ? { policy: { name: p.name, revision: p.revision } } : {}),
+      requests: results.map((r) => ({ ...r, outcome: outcome(r) })),
+    },
+  };
+}
+
 async function main() {
   const [cmd, ...args] = process.argv.slice(2);
   if (cmd === "worker" && !args.length) {
+    const { DatabaseSync } = await import("node:sqlite");
     const db = new DatabaseSync(file);
     initAutomation(db);
     const beat = () => {
@@ -104,35 +166,27 @@ async function main() {
     (v.limit !== undefined && !/^\d+$/.test(v.limit))
   )
     throw Error();
-  let dir, db;
+  const limit = v.limit === undefined ? null : Number(v.limit);
+  if (!validLimit(limit) || !localOrigin(v.target)) throw Error();
+  let db, result;
   try {
-    let id = Number(v.suite);
     if (v.bundle) {
       if (!statSync(v.bundle).isFile() || statSync(v.bundle).size > maxBytes)
         throw Error();
-      const bundle = parseSuite(readFileSync(v.bundle, "utf8"));
-      dir = mkdtempSync(resolve(tmpdir(), "diffquay-suite-"));
-      file = resolve(dir, "suite.db");
+      const text = new TextDecoder("utf-8", { fatal: true }).decode(
+        readFileSync(v.bundle),
+      );
+      result = portable(parseSuite(text), v.target, limit);
+    } else {
+      const { DatabaseSync } = await import("node:sqlite");
       db = new DatabaseSync(file);
-      const imported = await suites(db, {
-        action: "import",
-        target: v.target,
-        bundle,
-      });
-      if (imported.error) throw Error();
-      id = imported.id;
-    } else db = new DatabaseSync(file);
-    const result = await suites(
-      db,
-      {
-        action: "run",
-        id,
-        target: v.target,
-        limit: v.limit === undefined ? null : Number(v.limit),
-      },
-      replay,
-      "ci",
-    );
+      result = await suites(
+        db,
+        { action: "run", id: Number(v.suite), target: v.target, limit },
+        replay,
+        "ci",
+      );
+    }
     if (result.error) {
       console.error(result.error);
       return 2;
@@ -145,7 +199,6 @@ async function main() {
     return { passed: 0, failed: 1, error: 2 }[result.summary.status];
   } finally {
     db?.close();
-    if (dir) rmSync(dir, { recursive: true, force: true });
   }
 }
 main()

@@ -234,3 +234,57 @@ test("portable rules agree across offline diff, legacy SQLite replay and saved r
     2,
   );
 });
+test("Portable v1 and v2 replay with SQLite disabled, including allowed and failing findings", async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "dq-portable-"));
+  const server = createServer((req, res) => {
+    res.setHeader("Content-Type", "application/json");
+    res.end(
+      JSON.stringify(
+        req.url === "/api/version"
+          ? { version: "internal-value" }
+          : { full_name: "internal-value", balance: "100" },
+      ),
+    );
+  });
+  t.after(() => {
+    server.close();
+    rmSync(dir, { recursive: true, force: true });
+  });
+  await new Promise((r) => server.listen(0, "127.0.0.1", r));
+  const target = "http://127.0.0.1:" + server.address().port;
+  const file = join(dir, "suite.json");
+  async function run(bundle) {
+    writeFileSync(file, JSON.stringify(bundle));
+    const { stdout } = await promisify(execFile)(
+      process.execPath,
+      [
+        "--no-experimental-sqlite",
+        "dashboard/app/suite-runner.mjs",
+        "run",
+        "--target",
+        target,
+        "--bundle",
+        file,
+      ],
+      { env: { ...process.env, DIFFQUAY_BIN: bin }, timeout: 30000 },
+    );
+    assert.doesNotMatch(stdout, /internal-value/);
+    return JSON.parse(stdout);
+  }
+  assert.equal((await run(JSON.parse(fixture("store.suite")))).passed, 2);
+  const v2 = JSON.parse(fixture("store.v2.suite"));
+  const result = await run(v2);
+  assert.equal(result.passed, 2);
+  assert.equal(result.requests[1].changed, 1);
+  assert.equal(result.requests[1].path, "users.json");
+  v2.policy.doc.endpoints["users.json"].maxChanges = 0;
+  await assert.rejects(
+    run(v2),
+    (e) =>
+      e.code === 1 && JSON.parse(e.stdout).requests[1].outcome === "Changed",
+  );
+  v2.policy.doc.endpoints["users.json"].ignore = ["/balance"];
+  assert.equal((await run(v2)).requests[1].changed, 0);
+  v2.policy.mapping[1] = "unknown.json";
+  await assert.rejects(run(v2), (e) => e.code === 2);
+});

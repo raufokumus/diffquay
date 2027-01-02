@@ -89,7 +89,7 @@ test("pinned rules, thresholds and immutable history across manual, CI and sched
   ])
     assert.equal((await suites(db, { ...pin, ...patch })).status, 400);
   assert.deepEqual(await suites(db, pin), {});
-  assert.equal((await suites(db, { id, action: "export" })).status, 400);
+  assert.equal((await suites(db, { id, action: "export" })).bundle.version, 2);
   await suites(db, {
     ...save,
     head: version,

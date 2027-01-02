@@ -6,8 +6,9 @@
 2. **Available on main** — [Share a versioned JSON policy](README.md#shared-endpoint-policies) with defaults, endpoint rules, path validation and a CI preview.
 3. **Available on main** — Edit, preview, import and export endpoint policies in Dashboard Policy Studio.
 4. **Available on main** — Save policy revisions in SQLite and pin them to recorded requests in Regression Suites.
-5. **Planned** — Add a directory comparison mode to the GitHub Action. Include failed files and allowed changes in the job summary.
-6. **Planned** — Open a batch JSON report in the Dashboard and filter by outcome, file and change type without uploading response bodies.
+5. **Available on main** — Run [portable suites v2](README.md#portable-suites) with embedded policies, database-free CI and detailed GitHub check summaries.
+6. **Planned** — Add a directory comparison mode to the GitHub Action. Include failed files and allowed changes in the job summary.
+7. **Planned** — Open a batch JSON report in the Dashboard and filter by outcome, file and change type without uploading response bodies.
 
 ## Shipped in v0.6
 

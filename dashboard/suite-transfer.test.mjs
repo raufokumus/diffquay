@@ -106,3 +106,87 @@ test("Import rejects unknown capabilities and unsafe paths before saving", () =>
   assert.throws(() => parseSuite(" ".repeat(maxBytes + 1)));
   assert.throws(() => parseSuite("bad JSON"));
 });
+import { renderSummary } from "./app/suite-summary.mjs";
+const pinned = {
+  ...bundle,
+  version: 2,
+  policy: {
+    name: "Mobile",
+    revision: 7,
+    doc: {
+      version: 1,
+      defaults: { strict: true },
+      endpoints: { "orders.json": { maxChanges: 2 } },
+    },
+    mapping: ["orders.json", "", ""],
+  },
+};
+test("v2 preserves the pinned revision and mappings without changing local policy history", async (t) => {
+  const db = new DatabaseSync(":memory:");
+  t.after(() => db.close());
+  const save = (data) => suites(db, { action: "import", target, bundle: data });
+  const { id } = await save(pinned);
+  const exported = await suites(db, { action: "export", id });
+  assert.deepEqual(exported.bundle, portableSuite(pinned));
+  await save({ ...pinned, name: "Same" });
+  assert.equal((await suites(db, { action: "policyList" })).versions.length, 1);
+  const other = await save({
+    ...pinned,
+    name: "Other",
+    policy: { ...pinned.policy, revision: 8 },
+  });
+  const copy = await suites(db, { action: "export", id: other.id });
+  assert.notEqual(copy.bundle.policy.name, pinned.policy.name);
+  assert.equal(copy.bundle.policy.revision, 8);
+  assert.deepEqual(await suites(db, { action: "export", id }), exported);
+});
+test("v2 rejects ambiguous, unbound and invalid policies", () => {
+  for (const patch of [
+    { mapping: [] },
+    { mapping: ["other", "", ""] },
+    { doc: { version: 1, endpoints: {}, extra: true } },
+    { revision: 0 },
+    { revision: Number.MAX_SAFE_INTEGER },
+    { target },
+  ]) {
+    assert.throws(() =>
+      portableSuite({ ...pinned, policy: { ...pinned.policy, ...patch } }),
+    );
+  }
+  assert.throws(() =>
+    parseSuite(
+      JSON.stringify(pinned).replace(
+        '"revision":7',
+        '"revision":2,"revision":7',
+      ),
+    ),
+  );
+  assert.throws(() => portableSuite({ ...pinned, version: 1 }));
+});
+test("Markdown summary isolates untrusted text and distinguishes errors, allowed and failed rows", () => {
+  const row = {
+    uri: "/a|<img>@org",
+    path: "[link](url)",
+    expected: 200,
+    maxChanges: 2,
+    strict: true,
+    excluded: 1,
+  };
+  const text = renderSummary({
+    version: 2,
+    status: "error",
+    policy: { name: "<b>team</b>", revision: 7 },
+    passed: 1,
+    total: 3,
+    slow: 0,
+    errors: 1,
+    requests: [
+      { ...row, id: 1, outcome: "Passed", changed: 2 },
+      { ...row, id: 2, outcome: "Changed", changed: 3 },
+      { ...row, id: 3, outcome: "Error" },
+    ],
+  });
+  assert.match(text, /Failed requests: #2, #3 · Allowed changes: 2/);
+  assert.match(text, /Allowed \|/);
+  assert.doesNotMatch(text, /<img>|@org|<b>|\[link\]|a\|/);
+});

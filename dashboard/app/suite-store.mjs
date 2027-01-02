@@ -96,10 +96,6 @@ export async function suites(db, input, replay, source = "manual") {
   if (action === "bind" && target === suite.target)
     return claim(db, input, source);
   if (action === "export") {
-    if (binding(db, id))
-      return bad(
-        "Portable v1 suites cannot include a policy. Export the policy separately and detach it before exporting this suite.",
-      );
     try {
       return { bundle: exportSuite(db, suite) };
     } catch {

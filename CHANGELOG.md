@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Carry policy revisions and endpoint mappings in portable suite v2. Run v1 and v2 bundles without SQLite and review endpoint outcomes in GitHub job summaries and annotations.
+
 - Save named policy revisions in SQLite, restore earlier versions and pin per-request rules to regression suites. Run history preserves applied settings.
 
 - Edit v1 comparison policies in Dashboard Policy Studio with per-endpoint overrides, live JSON validation and local file import and export.
